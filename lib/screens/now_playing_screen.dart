@@ -637,10 +637,10 @@ class _NowPlayingScreenState extends ConsumerState<NowPlayingScreen> {
     final source = mediaItem.extras?['source']?.toString() ?? '';
     // A short window has no room for a cover that fills the screen: it keeps
     // the card style's surface and its small cover.
-    final materialBackdrop =
-        !mornye && fullScreenCover && !materialPlayerShort(context);
-    // Two-pane landscape keeps its side-by-side cover over the blurred surface.
-    final materialFullScreen = materialBackdrop && !_twoPane;
+    final materialBackdrop = !mornye && !materialPlayerShort(context);
+    // Keep the blurred cover backdrop full-screen, while MaterialPlayerLayout
+    // renders the spaced rounded square cover cleanly above the title.
+    final materialFullScreen = false;
     final motionSong = (
       album: mediaItem.album ?? '',
       artist: mediaItem.artist ?? '',
@@ -870,6 +870,8 @@ class _NowPlayingScreenState extends ConsumerState<NowPlayingScreen> {
     final materialBarHeight = materialUnderBar && !materialLandscapeArtwork
         ? MediaQuery.paddingOf(context).top + kToolbarHeight
         : 0.0;
+    final materialLyricsView =
+        !mornye && !kind.isLive && _currentPage == 1 && !_twoPane;
     // The Material page background is painted below the scaffold, where it
     // moves to the next track's colour on its own.
     final player = Scaffold(
@@ -914,6 +916,58 @@ class _NowPlayingScreenState extends ConsumerState<NowPlayingScreen> {
                           ),
                         ),
                       )
+              : materialLyricsView
+              ? GestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  onTap: _toggleMaterialLyrics,
+                  child: Row(
+                    children: [
+                      ClipRRect(
+                        borderRadius: BorderRadius.circular(8),
+                        child: SizedBox.square(
+                          dimension: 36,
+                          child: PlayerArtwork(
+                            artUri: mediaItem.artUri?.toString(),
+                            trackAnimation:
+                                mediaItem.extras?['trackArtworkAnimation']
+                                    as String?,
+                            colorScheme: colorScheme,
+                            cacheWidth: 96,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Text(
+                              mediaItem.title,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: Theme.of(context).textTheme.titleSmall
+                                  ?.copyWith(
+                                    fontWeight: FontWeight.w600,
+                                    color: colorScheme.onSurface,
+                                  ),
+                            ),
+                            if ((mediaItem.artist ?? '').isNotEmpty)
+                              Text(
+                                mediaItem.artist!,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: Theme.of(context).textTheme.bodySmall
+                                    ?.copyWith(
+                                      color: colorScheme.onSurfaceVariant,
+                                    ),
+                              ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                )
               : SleepTimerPill(
                   colorScheme: colorScheme,
                   title: Semantics(
@@ -933,19 +987,23 @@ class _NowPlayingScreenState extends ConsumerState<NowPlayingScreen> {
                     ),
                   ),
                 ),
-          centerTitle: true,
+          centerTitle: !materialLyricsView,
           // The title says it is one; the sleep timer's pill is a button.
           excludeHeaderSemantics: !mornye,
           leading: mornye && !widget.embedded
               ? null
               : AppIconButton(
                   key: const ValueKey('now-playing-minimize'),
-                  tooltip: _minimizeTooltip(context),
+                  tooltip: materialLyricsView
+                      ? context.l10n.nowPlayingTabPlayer
+                      : _minimizeTooltip(context),
                   color: overCover || mornye ? Colors.white : null,
                   icon: const AppIcon(Icons.keyboard_arrow_down),
-                  onPressed: _minimize,
+                  onPressed: materialLyricsView
+                      ? _toggleMaterialLyrics
+                      : _minimize,
                 ),
-          actions: mornye
+          actions: mornye || materialLyricsView
               ? null
               : [
                   // A phone reaches the paired computer from its output
@@ -1179,7 +1237,7 @@ class _NowPlayingScreenState extends ConsumerState<NowPlayingScreen> {
                             ],
                           ),
                         )
-                      else if (!mornye)
+                      else if (!mornye && !materialLyricsView)
                         Padding(
                           padding: const EdgeInsets.symmetric(horizontal: 24),
                           child: LayoutBuilder(
@@ -1195,12 +1253,11 @@ class _NowPlayingScreenState extends ConsumerState<NowPlayingScreen> {
                                     vertical: 6,
                                   ),
                                   decoration: BoxDecoration(
-                                    color: footerScheme.surfaceContainerHigh
-                                        .withValues(alpha: 0.92),
+                                    color: playerControlFill(colorScheme),
                                     borderRadius: BorderRadius.circular(999),
                                     border: Border.all(
-                                      color: colorScheme.outlineVariant
-                                          .withValues(alpha: 0.22),
+                                      color: colorScheme.onSurface
+                                          .withValues(alpha: 0.10),
                                     ),
                                   ),
                                   child: Row(
@@ -1252,7 +1309,10 @@ class _NowPlayingScreenState extends ConsumerState<NowPlayingScreen> {
                                         UpNextPart(
                                           role: UpNextPartRole.modes,
                                           child: PlayerPlaybackModeToolbar(
-                                            colorScheme: footerScheme,
+                                            colorScheme: footerScheme.copyWith(
+                                              surfaceContainerHigh:
+                                                  Colors.transparent,
+                                            ),
                                             width: segment,
                                           ),
                                         ),
