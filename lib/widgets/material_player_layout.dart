@@ -259,7 +259,7 @@ class MaterialPlayerLayout extends StatelessWidget {
                         // corner in proportion.
                         final radius = artSize < 96
                             ? (resting ? 16.0 : 12.0)
-                            : (resting ? 40.0 : 20.0);
+                            : (resting ? 32.0 : 20.0);
                         // Flutter keeps a Hero's original child throughout
                         // a flight. A held drag can outlast that song.
                         final flying = PlayerCoverFlight.active(context);
@@ -312,11 +312,27 @@ class MaterialPlayerLayout extends StatelessWidget {
                                 duration: motion.duration,
                                 curve: motion.curve,
                                 builder: (context, radius, artwork) =>
-                                    ClipRRect(
-                                      borderRadius: BorderRadius.circular(
-                                        radius,
+                                    DecoratedBox(
+                                      decoration: BoxDecoration(
+                                        borderRadius: BorderRadius.circular(
+                                          radius,
+                                        ),
+                                        boxShadow: [
+                                          BoxShadow(
+                                            color: Colors.black.withValues(
+                                              alpha: 0.26,
+                                            ),
+                                            blurRadius: 24,
+                                            offset: const Offset(0, 10),
+                                          ),
+                                        ],
                                       ),
-                                      child: artwork,
+                                      child: ClipRRect(
+                                        borderRadius: BorderRadius.circular(
+                                          radius,
+                                        ),
+                                        child: artwork,
+                                      ),
                                     ),
                                 child: image,
                               ),
@@ -342,9 +358,9 @@ class MaterialPlayerLayout extends StatelessWidget {
                   MediaQuery.sizeOf(context),
                   userScale: AdaptiveUiScale.userOf(context),
                 ),
-                area.maxWidth - 64,
+                area.maxWidth - 48,
               );
-              final side = math.max(0.0, math.min(width, area.maxHeight - 24));
+              final side = math.max(0.0, math.min(width, area.maxHeight - 16));
               // Beside the lyrics the cover grows as the bars fold. Share
               // one decode at its widest size through the whole motion.
               return artworkAt(
@@ -513,6 +529,17 @@ class MaterialPlayerLayout extends StatelessWidget {
         const showVolume = false;
         const titleGap = 12.0;
         final titleTop = fullScreenArtwork ? this.titleTop : null;
+        final lyricsBottomControls = PlayerPlaybackControls(
+          mediaId: mediaItem.id,
+          duration: mediaItem.duration ?? Duration.zero,
+          seekPreview: seekPreview,
+          colorScheme: colorScheme,
+          metadata: metadata,
+          compact: true,
+          showPlaybackModes: false,
+          phoneLayout: false,
+          kind: mediaKindOf(mediaItem),
+        );
         return Padding(
           padding: const EdgeInsets.only(bottom: 4),
           child: Column(
@@ -530,10 +557,15 @@ class MaterialPlayerLayout extends StatelessWidget {
               PlayerLyricsControlsCollapse(
                 hidden: immersive && showLyrics,
                 child: Padding(
-                  padding: const EdgeInsets.only(top: titleGap),
+                  padding: EdgeInsets.only(
+                    top: showLyrics ? 6 : titleGap,
+                    bottom: showLyrics ? 8 : 0,
+                  ),
                   child: PlayerQueueSwipeRegion(
                     onOpenQueue: onOpenQueue,
-                    child: showVolume ? withVolume : withoutVolume,
+                    child: showLyrics
+                        ? lyricsBottomControls
+                        : (showVolume ? withVolume : withoutVolume),
                   ),
                 ),
               ),
@@ -709,9 +741,7 @@ class MaterialPlayerLayout extends StatelessWidget {
                         Material(
                           color: showLyrics
                               ? colorScheme.primaryContainer
-                              : colorScheme.surfaceContainerHigh.withValues(
-                                  alpha: 0.85,
-                                ),
+                              : playerControlFill(colorScheme),
                           borderRadius: BorderRadius.circular(16),
                           child: InkWell(
                             borderRadius: BorderRadius.circular(16),
