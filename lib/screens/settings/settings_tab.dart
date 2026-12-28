@@ -270,7 +270,7 @@ class _SettingsTabState extends ConsumerState<SettingsTab> {
         ref.read(settingsLinkInUseProvider);
     // Search leaves out the rows only the other style shows.
     final mornye = context.isMornye;
-    final holidaySeason = ref.read(holidaySeasonProvider);
+    const holidaySeason = false;
     if (identical(_cachedLocalizations, l10n) &&
         _cachedBuiltInPlayer == builtInPlayer &&
         _cachedShowsRadioTab == settings.showsRadioTab &&
@@ -567,21 +567,12 @@ class _SettingsTabState extends ConsumerState<SettingsTab> {
       searchEntries: () => searchCatalog.about,
       pageBuilder: () => const AboutPage(),
     );
-    final sources = _Group([library, networkStorage, ?link, ?linkDesktop]);
+    final sources = _Group([library, files, metadata]);
     final groups = [
-      if (builtInPlayer) ...[
-        _Group([appearance, playback, lyrics, spoken]),
-        sources,
-        _Group([download, extensions, files, metadata]),
-      ] else ...[
-        // Download focus: what shapes a download leads the list.
-        _Group([download, files, metadata, lyrics, extensions]),
-        sources,
-        _Group([appearance, playback]),
-      ],
-      _Group([app, ?outside, ?lockPlayer, ?keyboard, cache, backup]),
-      // Support sits with the pages about the app, after the settings.
-      _Group([logs, donate, about]),
+      _Group([appearance, playback, lyrics]),
+      sources,
+      _Group([app, ?outside, ?lockPlayer, ?keyboard, cache]),
+      _Group([logs, about]),
     ];
     // The list changes with the player choice; the open category stays open.
     final previous = _cachedGroups;
