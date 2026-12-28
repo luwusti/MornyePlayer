@@ -86,12 +86,7 @@ Future<void> showCreatePlaylistSheet(
       l10n.playlistCreateFromFolder,
       l10n.playlistCreateFromFolderSubtitle,
     ),
-    (
-      _PlaylistSource.file,
-      Icons.file_open_outlined,
-      l10n.playlistImportFile,
-      l10n.playlistImportFileSubtitle,
-    ),
+
   ];
   final source = await showAppScrollableBottomSheet<_PlaylistSource>(
     context: context,
