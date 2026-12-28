@@ -216,7 +216,7 @@ class RenderMarkTitle extends RenderProxyBox {
     final color = style?.color;
     if (color == null) return null;
     final height = child.textScaler.scale(style?.fontSize ?? 14) * markScale;
-    final width = height * BrandMark.aspectRatio;
+    final width = height * 1.0;
     final left = child.textDirection == TextDirection.rtl
         ? size.width - width
         : 0.0;
@@ -279,7 +279,7 @@ class RenderMarkTitle extends RenderProxyBox {
     // The mark: fades, shrinks toward its start, blurs, centred on the
     // word's line.
     final height = fontSize * markScale;
-    final width = height * BrandMark.aspectRatio;
+    final width = height * 1.0;
     final middle = size.height / 2;
     final rtl = child.textDirection == TextDirection.rtl;
     final startX = rtl ? size.width : 0.0;
@@ -287,7 +287,7 @@ class RenderMarkTitle extends RenderProxyBox {
     final markLeft = rtl ? startX - width * scale : startX;
     final markTop = middle - height * scale / 2;
     if (_mark && markAlpha > 0) {
-      BrandMark.paint(
+      _paintPixelPlayerMark(
         context.canvas,
         offset + Offset(markLeft, markTop),
         height * scale,
@@ -332,4 +332,61 @@ class RenderMarkTitle extends RenderProxyBox {
       );
     }, oldLayer: _opacity.layer);
   }
+}
+
+/// Draws the monochrome adaptive Pixel Player icon (rounded frame + play glyph
+/// + pixel corner dot) tinted with [color] so it follows the active Home theme.
+void _paintPixelPlayerMark(
+  Canvas canvas,
+  Offset origin,
+  double side,
+  Color color, {
+  double blurSigma = 0,
+}) {
+  if (side <= 0 || color.a <= 0) return;
+  final stroke = Paint()
+    ..color = color
+    ..style = PaintingStyle.stroke
+    ..strokeWidth = (side * 0.095).clamp(1.6, 3.2)
+    ..strokeJoin = StrokeJoin.round
+    ..isAntiAlias = true;
+  final fill = Paint()
+    ..color = color
+    ..style = PaintingStyle.fill
+    ..isAntiAlias = true;
+  if (blurSigma > 0.05) {
+    final filter = ui.MaskFilter.blur(ui.BlurStyle.normal, blurSigma);
+    stroke.maskFilter = filter;
+    fill.maskFilter = filter;
+  }
+  final inset = stroke.strokeWidth / 2;
+  final rect = Rect.fromLTWH(
+    origin.dx + inset,
+    origin.dy + inset,
+    side - stroke.strokeWidth,
+    side - stroke.strokeWidth,
+  );
+  canvas.drawRRect(
+    RRect.fromRectAndRadius(rect, Radius.circular(side * 0.28)),
+    stroke,
+  );
+  final play = Path()
+    ..moveTo(origin.dx + side * 0.40, origin.dy + side * 0.30)
+    ..lineTo(origin.dx + side * 0.72, origin.dy + side * 0.50)
+    ..lineTo(origin.dx + side * 0.40, origin.dy + side * 0.70)
+    ..close();
+  canvas.drawPath(play, fill);
+  final dot = side * 0.12;
+  canvas.drawRRect(
+    RRect.fromRectAndRadius(
+      Rect.fromLTWH(
+        origin.dx + side * 0.68,
+        origin.dy + side * 0.20,
+        dot,
+        dot,
+      ),
+      Radius.circular(dot * 0.25),
+    ),
+    fill,
+  );
 }
