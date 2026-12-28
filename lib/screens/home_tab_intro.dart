@@ -521,8 +521,8 @@ class _HomeSectionsState extends ConsumerState<_HomeSections> {
     // On Material phones and tablets the pins sit among the Shortcuts, so
     // the section stays while either is left. A computer has them in its
     // header.
-    final hasShortcuts =
-        !mornye && !covers && _HomeShortcuts.hasContent(ref, pins: true);
+    // Shortcuts carousel removed in Pixel Player Home layout.
+    const hasShortcuts = false;
     final order = refreshed ? layout.stageSections : layout.sections;
     final resumesInPicks = refreshed && layout.shows(HomeSection.mixes);
 
