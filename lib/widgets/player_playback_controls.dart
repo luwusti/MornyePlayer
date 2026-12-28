@@ -1,3 +1,5 @@
+import 'dart:ui' show ImageFilter;
+
 import 'package:audio_service/audio_service.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:cupertino_ui/cupertino_ui.dart' show CupertinoIcons;
@@ -1159,13 +1161,13 @@ class _QualityBadge extends ConsumerWidget {
         : metadata.qualityLabel;
     if (text == null || text.isEmpty) return const SizedBox.shrink();
     final radius = BorderRadius.circular(mornye ? 6 : 20);
-    final badge = Container(
+    final badgeInner = Container(
       padding: EdgeInsets.symmetric(
         horizontal: plain
             ? 4
             : mornye
             ? 8
-            : 10,
+            : 12,
         vertical: plain
             ? 0
             : mornye
@@ -1177,8 +1179,13 @@ class _QualityBadge extends ConsumerWidget {
             ? null
             : mornye
             ? colorScheme.onSurface.withValues(alpha: 0.10)
-            : fill ?? colorScheme.surfaceContainerHigh,
+            : (fill ?? colorScheme.surfaceContainerHigh).withValues(alpha: 0.62),
         borderRadius: radius,
+        border: plain || mornye
+            ? null
+            : Border.all(
+                color: colorScheme.outlineVariant.withValues(alpha: 0.25),
+              ),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
@@ -1211,6 +1218,15 @@ class _QualityBadge extends ConsumerWidget {
         ],
       ),
     );
+    final badge = plain || mornye
+        ? badgeInner
+        : ClipRRect(
+            borderRadius: radius,
+            child: BackdropFilter(
+              filter: ImageFilter.blur(sigmaX: 16, sigmaY: 16),
+              child: badgeInner,
+            ),
+          );
     final label = context.l10n.audioInfoTitle;
     final song = metadata.item?.id;
     void open() {
