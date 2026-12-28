@@ -23,7 +23,7 @@ jobs:
         uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: '21'
+          java-version: '25'
 
       - name: Aceptar licencias del Android SDK preinstalado
         run: |
@@ -48,6 +48,12 @@ jobs:
           flutter-version: ${{ steps.flutter_ver.outputs.version }}
           channel: stable
           cache: true
+
+      - name: Forzar JDK 25 en Flutter y Gradle
+        run: |
+          java -version
+          flutter config --jdk-dir="$JAVA_HOME"
+          echo "org.gradle.java.home=$JAVA_HOME" >> android/gradle.properties
 
       - name: Preparar SDK, dependencias y traducciones
         run: |
