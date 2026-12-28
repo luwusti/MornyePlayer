@@ -399,14 +399,11 @@ class _HomeTabState extends ConsumerState<HomeTab>
 
   /// The Mornye desktop Search page can switch between the library and the
   /// selected online provider.
-  bool get _offersLibraryScope =>
-      widget.mode == HomeTabMode.search &&
-      context.isMornye &&
-      isDesktopPlatform;
-  bool _searchesLibrary = false;
+  bool get _offersLibraryScope => false;
+  bool _searchesLibrary = true;
   String _libraryQuery = '';
   Timer? _libraryQueryDebounce;
-  bool get _searchingLibrary => _searchesLibrary && _offersLibraryScope;
+  bool get _searchingLibrary => _showsSearch;
 
   /// Whether the page now shows the stack of sleeves, and whether it says
   /// that typed words are still to be looked for.
@@ -617,7 +614,7 @@ class _HomeTabState extends ConsumerState<HomeTab>
   }
 
   void _fetchExploreIfNeeded({required bool forceRefresh}) {
-    // Offline PixelPlayer build: never fetch online Explore feeds.
+    // Offline Pixel Player build: never fetch online Explore feeds.
     ref.read(exploreProvider.notifier).clear();
   }
 
@@ -710,12 +707,9 @@ class _HomeTabState extends ConsumerState<HomeTab>
       // Shell requests are text searches only, even when the input looks
       // like a URL. Use submit's minimum length, including two-letter names.
       _libraryQueryDebounce?.cancel();
-      if (_searchesLibrary) {
-        setState(() {
-          _searchesLibrary = false;
-          _libraryQuery = '';
-        });
-      }
+      setState(() {
+        _libraryQuery = query.trim();
+      });
       _urlController.text = query;
       _liveSearchDebounce?.cancel();
       _searchFocusNode.unfocus();
@@ -815,6 +809,13 @@ class _HomeTabState extends ConsumerState<HomeTab>
   }
 
   Future<void> _performSearch(String query, {String? filterOverride}) async {
+    if (_searchingLibrary) {
+      _libraryQueryDebounce?.cancel();
+      if (mounted) {
+        setState(() => _libraryQuery = query.trim());
+      }
+      return;
+    }
     final generation = ++_searchGeneration;
     final extState = ref.read(extensionProvider);
     if (!extState.isInitialized && extState.error == null) {
@@ -1159,9 +1160,9 @@ class _HomeTabState extends ConsumerState<HomeTab>
     // it as the keyboard closes must leave an answered search in place.
     final showRecentAccess =
         canShowRecentAccess &&
-        (searchToolbar ||
+        (_searchingLibrary ||
+            searchToolbar ||
             isSearchFocused ||
-            (!feedExpected && !nothingToSearch) ||
             ref.watch(trackProvider.select((s) => s.isShowingRecentAccess)));
     final hasResults =
         hasSearchInput || hasActualResults || isLoading || showRecentAccess;
@@ -1181,9 +1182,8 @@ class _HomeTabState extends ConsumerState<HomeTab>
         !hasActiveSearchSurface &&
         !showRecentAccess &&
         !hasExploreContent;
-    // Only Search asks for a search provider. Home works without one, so
-    // it never stops at this prompt.
-    final showEmptyHomeState = nothingToSearch && !hasResults;
+    // Offline Pixel Player build: never prompt to install search extensions.
+    const showEmptyHomeState = false;
     // A feed that failed with nothing cached says so above the recents,
     // with Retry and pull to refresh.
     final showFeedError =
@@ -1196,8 +1196,9 @@ class _HomeTabState extends ConsumerState<HomeTab>
           exploreProvider.select((s) => s.error != null && !s.isLoading),
         );
     final showLibraryResults = _searchingLibrary && hasSearchInput;
-    // The library scope waits for input before showing local matches.
-    final showLibraryPrompt = _searchingLibrary && !hasSearchInput;
+    // Show Recientes when available; otherwise show the clean local search prompt.
+    final showLibraryPrompt =
+        _searchingLibrary && !hasSearchInput && !showRecentAccess;
     // A section opening or closing moves everything below it, as much as a
     // screen at a time, so it stops at its size: Material's standard spatial
     // spring, whose overshoot is a thousandth of the travel, and Mornye's
