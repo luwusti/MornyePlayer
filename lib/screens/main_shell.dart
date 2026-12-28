@@ -284,17 +284,13 @@ class _MainShellState extends ConsumerState<MainShell>
   /// Whether Settings is a destination here; else the profile button opens
   /// it as a page. Reads the style noted in [didChangeDependencies], since
   /// tab requests also arrive outside a build.
-  bool get _settingsTab => shellSettingsIsTab(
-    mornye: _indexStyleMornye ?? false,
-    showRadio: ref.read(settingsProvider).showsRadioTab,
-  );
+  bool get _settingsTab => false;
 
   /// The destinations of the bar, rail or sidebar, in order.
-  List<ShellTab> _tabOrder(AppSettings settings) => shellTabOrder(
-    showRadio: settings.showsRadioTab,
-    showStore: settings.showExtensionStore,
-    settingsTab: _settingsTab,
-  );
+  List<ShellTab> _tabOrder(AppSettings settings) =>
+      (_indexStyleMornye ?? false)
+          ? const [ShellTab.home, ShellTab.library, ShellTab.search]
+          : const [ShellTab.home, ShellTab.search, ShellTab.library];
 
   List<ShellTab> get _tabs => _tabOrder(ref.read(settingsProvider));
 
@@ -407,9 +403,10 @@ class _MainShellState extends ConsumerState<MainShell>
       StartupTab.home => ShellTab.home,
       StartupTab.search => ShellTab.search,
       StartupTab.library => ShellTab.library,
-      StartupTab.radio => ShellTab.radio,
+      StartupTab.radio => ShellTab.home,
     };
-    _selection = ValueNotifier(tabs.indexOf(startupTab));
+    final startupIndex = tabs.indexOf(startupTab);
+    _selection = ValueNotifier(startupIndex < 0 ? 0 : startupIndex);
     _pageController = PageController(initialPage: _currentIndex);
     _tabJumpTransitionController = AnimationController(
       // Building a destination for the first time can take several frames.
@@ -453,32 +450,10 @@ class _MainShellState extends ConsumerState<MainShell>
       if (!mounted) return;
       unawaited(_pointAtMovedSearch());
       unawaited(_restorePlayback());
-      // Off the startup path: waits for extensions, then fills the Store
-      // badge and installs updates without the Store tab being opened.
-      unawaited(
-        ref.read(extensionAutoUpdateProvider.notifier).checkAfterStartup(),
-      );
-      if (ref.read(settingsProvider).usesBuiltInPlayer) {
-        unawaited(() async {
-          // Feeds wait behind the extensions, and refresh without them too.
-          try {
-            await ref.read(extensionProvider.notifier).ensureInitialized();
-          } catch (_) {}
-          if (!mounted) return;
-          await ref.read(podcastRefresherProvider).checkAfterStartup();
-        }());
-      }
-      unawaited(_autoBackupAfterStartup());
-      // Library menus are built synchronously and offer an upload only once
-      // the writable connections are known.
-      ref.read(networkUploadConnectionsProvider);
+      // Offline PixelPlayer build: skip extension auto-updates, podcast
+      // refreshes, automatic cloud backups, and online app update checks.
       _setupShareListener();
       await _checkSafMigration();
-      if (!mounted) return;
-      final updateDialogShown = await _checkForUpdates();
-      if (!updateDialogShown) {
-        await _checkAppAnnouncement();
-      }
     });
   }
 
@@ -599,11 +574,6 @@ class _MainShellState extends ConsumerState<MainShell>
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed && _initialSafRepairComplete) {
       unawaited(_repairSafAccessIfNeeded());
-      unawaited(ref.read(extensionAutoUpdateProvider.notifier).checkOnResume());
-      if (ref.read(settingsProvider).usesBuiltInPlayer) {
-        unawaited(ref.read(podcastRefresherProvider).checkOnResume());
-      }
-      unawaited(ref.read(autoBackupRunnerProvider).check());
     } else if (state == AppLifecycleState.paused) {
       unawaited(
         ref.read(musicPlayerRuntimeProvider).handler?.persistCurrentSession(),
@@ -1418,83 +1388,50 @@ class _MainShellState extends ConsumerState<MainShell>
         content: Text(context.l10n.extensionsAutoUpdatedCount(notice.count)),
       );
     });
-    final showStore = ref.watch(
-      settingsProvider.select((s) => s.showExtensionStore),
-    );
-    final showRadio = ref.watch(
-      settingsProvider.select((s) => s.showsRadioTab),
-    );
     final heroAnimationsEnabled = ref.watch(
       settingsProvider.select((s) => s.heroAnimationsEnabled),
     );
-    final settingsTab = shellSettingsIsTab(
-      mornye: context.isMornye,
-      showRadio: showRadio,
-    );
-    final order = shellTabOrder(
-      showRadio: showRadio,
-      showStore: showStore,
-      settingsTab: settingsTab,
-    );
+    final order = context.isMornye
+        ? const [ShellTab.home, ShellTab.library, ShellTab.search]
+        : const [ShellTab.home, ShellTab.search, ShellTab.library];
     _followTabOrder(order);
     ShellNavigationService.syncState(
       currentTabIndex: _currentIndex,
       tabs: order,
     );
+    final libraryIndex = order.indexOf(ShellTab.library);
 
     final tabs = <Widget>[
-      _TabNavigator(
-        key: const ValueKey('tab-home'),
-        navigatorKey: _homeTabNavigatorKey,
-        observers: [_homePreviewStopObserver],
-        heroAnimationsEnabled: heroAnimationsEnabled,
-        child: const _HomeTabRoot(),
-      ),
-      ValueListenableBuilder<int>(
-        key: const ValueKey('tab-library'),
-        valueListenable: _selection,
-        builder: (_, index, child) =>
-            _TabShown(shown: index == 1, child: child!),
-        child: _TabNavigator(
-          navigatorKey: _libraryTabNavigatorKey,
-          observers: [_libraryPreviewStopObserver, _libraryDepthObserver],
-          heroAnimationsEnabled: heroAnimationsEnabled,
-          child: _libraryRoot,
-        ),
-      ),
-      if (showRadio)
-        _TabNavigator(
-          key: const ValueKey('tab-radio'),
-          navigatorKey: ShellNavigationService.radioTabNavigatorKey,
-          heroAnimationsEnabled: heroAnimationsEnabled,
-          child: const RadioTab(),
-        ),
-      if (showStore)
-        _TabNavigator(
-          key: const ValueKey('tab-repo'),
-          navigatorKey: _repoTabNavigatorKey,
-          observers: [_repoPreviewStopObserver],
-          heroAnimationsEnabled: heroAnimationsEnabled,
-          child: const RepoTab(),
-        ),
-      _TabNavigator(
-        key: const ValueKey('tab-search'),
-        navigatorKey: _searchTabNavigatorKey,
-        observers: [_searchPreviewStopObserver],
-        heroAnimationsEnabled: heroAnimationsEnabled,
-        child: const HomeTab(mode: HomeTabMode.search),
-      ),
-      // Without its tab Settings opens as a page. The TV keeps its
-      // categories over the whole screen.
-      if (settingsTab && isAndroidTv)
-        const SettingsTab(key: ValueKey('tab-settings'))
-      else if (settingsTab)
-        _TabNavigator(
-          key: const ValueKey('tab-settings'),
-          navigatorKey: _settingsTabNavigatorKey,
-          heroAnimationsEnabled: heroAnimationsEnabled,
-          child: const SettingsTab(),
-        ),
+      for (final tab in order)
+        switch (tab) {
+          ShellTab.home => _TabNavigator(
+            key: const ValueKey('tab-home'),
+            navigatorKey: _homeTabNavigatorKey,
+            observers: [_homePreviewStopObserver],
+            heroAnimationsEnabled: heroAnimationsEnabled,
+            child: const _HomeTabRoot(),
+          ),
+          ShellTab.search => _TabNavigator(
+            key: const ValueKey('tab-search'),
+            navigatorKey: _searchTabNavigatorKey,
+            observers: [_searchPreviewStopObserver],
+            heroAnimationsEnabled: heroAnimationsEnabled,
+            child: const HomeTab(mode: HomeTabMode.search),
+          ),
+          ShellTab.library => ValueListenableBuilder<int>(
+            key: const ValueKey('tab-library'),
+            valueListenable: _selection,
+            builder: (_, index, child) =>
+                _TabShown(shown: index == libraryIndex, child: child!),
+            child: _TabNavigator(
+              navigatorKey: _libraryTabNavigatorKey,
+              observers: [_libraryPreviewStopObserver, _libraryDepthObserver],
+              heroAnimationsEnabled: heroAnimationsEnabled,
+              child: _libraryRoot,
+            ),
+          ),
+          _ => const SizedBox.shrink(),
+        },
     ];
 
     final maxIndex = tabs.length - 1;
