@@ -617,19 +617,8 @@ class _HomeTabState extends ConsumerState<HomeTab>
   }
 
   void _fetchExploreIfNeeded({required bool forceRefresh}) {
-    if (ref.read(settingsProvider).homeFeedProvider ==
-        AppSettings.homeFeedProviderOff) {
-      ref.read(exploreProvider.notifier).clear();
-      return;
-    }
-
-    if (ref.read(homeFeedExtensionProvider) == null) return;
-    final exploreState = ref.read(exploreProvider);
-    if (forceRefresh || (!exploreState.hasContent && !exploreState.isLoading)) {
-      ref
-          .read(exploreProvider.notifier)
-          .fetchHomeFeed(forceRefresh: forceRefresh);
-    }
+    // Offline PixelPlayer build: never fetch online Explore feeds.
+    ref.read(exploreProvider.notifier).clear();
   }
 
   @override
@@ -1679,15 +1668,7 @@ class _HomeTabState extends ConsumerState<HomeTab>
       // to tab; Material on Home while Settings has no tab. The desktop
       // sidebar's account row already opens the profile.
       titleTrailing:
-          !isDesktopPlatform &&
-              (context.isMornye ||
-                  (_showsHome &&
-                      !shellSettingsIsTab(
-                        mornye: false,
-                        showRadio: ref.watch(
-                          settingsProvider.select((s) => s.showsRadioTab),
-                        ),
-                      )))
+          !isDesktopPlatform && (context.isMornye || _showsHome)
           ? const HomeProfileButton()
           : null,
     );
