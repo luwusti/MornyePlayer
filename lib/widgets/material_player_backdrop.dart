@@ -125,87 +125,19 @@ class MaterialPlayerBackdrop extends StatelessWidget {
     // It fills the box edge to edge, so it fades without growing.
     final trackChange = playerTrackChangeMotion(context);
     final titleTop = this.titleTop;
-    final coverHeight = size.width.clamp(0.0, size.height * 0.62);
-    final topMirror = (appBarHeight * 0.85).clamp(0.0, coverHeight * 0.45);
     return Stack(
       fit: StackFit.expand,
       children: [
         background,
-        // Apple Music-style mirrored & heavily blurred top/bottom extensions
-        // so the square cover blends seamlessly without vertical zooming.
-        if (artUri != null) ...[
-          Positioned(
-            top: 0,
-            left: 0,
-            right: 0,
-            height: topMirror + 2,
-            child: AnimatedOpacity(
-              opacity: showArtwork ? 1 : 0,
-              duration: motion.duration,
-              curve: motion.curve,
-              child: ClipRect(
-                child: ImageFiltered(
-                  imageFilter: ui.ImageFilter.blur(
-                    sigmaX: 28,
-                    sigmaY: 28,
-                    tileMode: TileMode.mirror,
-                  ),
-                  child: Transform.scale(
-                    scaleY: -1,
-                    child: PlayerArtwork(
-                      artUri: artUri,
-                      colorScheme: colorScheme,
-                      cacheWidth: PlayerArtwork.miniCacheWidth,
-                    ),
-                  ),
-                ),
-              ),
-            ),
-          ),
-          Positioned(
-            top: topMirror + coverHeight - 2,
-            left: 0,
-            right: 0,
-            height: size.height * 0.24,
-            child: AnimatedOpacity(
-              opacity: showArtwork ? 1 : 0,
-              duration: motion.duration,
-              curve: motion.curve,
-              child: ClipRect(
-                child: ShaderMask(
-                  shaderCallback: (bounds) => const LinearGradient(
-                    begin: Alignment.topCenter,
-                    end: Alignment.bottomCenter,
-                    stops: [0, 0.35, 1],
-                    colors: [Colors.white, Color(0xAAFFFFFF), Colors.transparent],
-                  ).createShader(bounds),
-                  blendMode: BlendMode.dstIn,
-                  child: ImageFiltered(
-                    imageFilter: ui.ImageFilter.blur(
-                      sigmaX: 34,
-                      sigmaY: 34,
-                      tileMode: TileMode.mirror,
-                    ),
-                    child: Transform.scale(
-                      scaleY: -1,
-                      child: PlayerArtwork(
-                        artUri: artUri,
-                        colorScheme: colorScheme,
-                        cacheWidth: PlayerArtwork.miniCacheWidth,
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-            ),
-          ),
-        ],
         Positioned(
-          top: topMirror,
+          top: 0,
           left: 0,
           right: 0,
-          // Keep full square cover without vertical zoom/crop.
-          height: coverHeight,
+          // Taller than wide on phones: the sides are cropped so the cover
+          // reaches down to the title, unless the whole cover is asked for.
+          height: !wholeCover && size.width < size.height * 0.56
+              ? size.height * 0.56
+              : size.width.clamp(0.0, size.height * 0.62),
           child: AnimatedOpacity(
             opacity: showArtwork ? 1 : 0,
             duration: motion.duration,
