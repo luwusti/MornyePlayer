@@ -1287,93 +1287,35 @@ extension _HomeTabSearchResultsUI on _HomeTabState {
 
   Widget _buildSearchBar() {
     final hasText = _urlController.text.isNotEmpty;
-    // Material keeps the resting field clean; import and paste appear once
-    // it is focused.
-    final showInputActions = context.isMornye || _searchFocusNode.hasFocus;
-
-    final searchingLibrary = _searchingLibrary;
     final compact = _compactSearchField;
     return AppSearchField(
       controller: _urlController,
       compact: compact,
       samplesBackdrop: false,
       focusNode: _searchFocusNode,
-      hintText: searchingLibrary
-          ? context.l10n.librarySearchHint
-          : _getSearchHint(),
+      hintText: context.l10n.librarySearchHint,
       clearTooltip: context.l10n.dialogClear,
       onClear: _clearAndRefresh,
-      // Filtering the library needs neither the provider picker nor the
-      // import actions.
-      prefixIcon: searchingLibrary
-          ? null
-          : _SearchProviderDropdown(
-              onProviderChanged: _onSearchProviderChanged,
-            ),
-      suffixIcon: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          // Focus and typing trade the buttons in place in Material.
-          StepSwap(
-            value: (hasText, _searchFocusNode.hasFocus),
-            step: 0,
-            alignment: AlignmentDirectional.centerEnd,
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                if (!hasText && showInputActions && !searchingLibrary) ...[
-                  AppIconButton(
-                    icon: const Icon(Icons.file_upload_outlined),
-                    onPressed: _isCsvImporting
-                        ? null
-                        : () => _importCsv(context, ref),
-                    tooltip: context.l10n.homeImportCsvTooltip,
+      prefixIcon: null,
+      suffixIcon: hasText
+          ? (compact
+              ? IconButton(
+                  icon: const Icon(CupertinoIcons.clear_circled_solid),
+                  iconSize: 17,
+                  padding: EdgeInsets.zero,
+                  constraints: const BoxConstraints.tightFor(
+                    width: 30,
+                    height: 30,
                   ),
-                  AppIconButton(
-                    icon: const Icon(Icons.paste),
-                    onPressed: _pasteFromClipboard,
-                    tooltip: context.l10n.actionPaste,
-                  ),
-                ],
-                if (!hasText &&
-                    !searchingLibrary &&
-                    !_searchFocusNode.hasFocus &&
-                    _plainSearchRows(context))
-                  _FeedSourceButton(onChanged: () => _feedCover.value = null),
-              ],
-            ),
-          ),
-          KeyedSubtree(
-            key: _microphoneKey,
-            child: GlyphSwap(
-              value: hasText,
-              child: !hasText
-                  ? AppIconButton(
-                      icon: const AppIcon.adaptive(Icons.mic),
-                      onPressed: _openMusicRecognition,
-                      tooltip: context.l10n.recognizeSearchTooltip,
-                    )
-                  : compact
-                  ? IconButton(
-                      icon: const Icon(CupertinoIcons.clear_circled_solid),
-                      iconSize: 17,
-                      padding: EdgeInsets.zero,
-                      constraints: const BoxConstraints.tightFor(
-                        width: 30,
-                        height: 30,
-                      ),
-                      onPressed: _clearAndRefresh,
-                      tooltip: context.l10n.dialogClear,
-                    )
-                  : AppIconButton(
-                      icon: const Icon(Icons.clear),
-                      onPressed: _clearAndRefresh,
-                      tooltip: context.l10n.dialogClear,
-                    ),
-            ),
-          ),
-        ],
-      ),
+                  onPressed: _clearAndRefresh,
+                  tooltip: context.l10n.dialogClear,
+                )
+              : AppIconButton(
+                  icon: const Icon(Icons.clear),
+                  onPressed: _clearAndRefresh,
+                  tooltip: context.l10n.dialogClear,
+                ))
+          : null,
       onSubmitted: (_) => _onSearchSubmitted(),
     );
   }
