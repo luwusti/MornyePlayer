@@ -624,7 +624,7 @@ class _AppearancePhonePageState extends ConsumerState<_AppearancePhonePage> {
                 onChanged: notifier.setHideStatusBar,
               ),
             // In its season, where it snows: Material on a phone or tablet.
-            if (ref.watch(holidaySeasonProvider) &&
+            if (false && ref.watch(holidaySeasonProvider) &&
                 !context.isMornye &&
                 !isDesktopPlatform &&
                 !isAndroidTv)
@@ -639,7 +639,7 @@ class _AppearancePhonePageState extends ConsumerState<_AppearancePhonePage> {
                 onChanged: notifier.setSeasonalDecoration,
               ),
             // A computer has no snow, only the icon.
-            if (ref.watch(holidaySeasonProvider) && desktopHolidayIconOffered)
+            if (false && ref.watch(holidaySeasonProvider) && desktopHolidayIconOffered)
               SettingsSwitchItem(
                 key: const ValueKey('holiday-app-icon'),
                 icon: Icons.ac_unit,
