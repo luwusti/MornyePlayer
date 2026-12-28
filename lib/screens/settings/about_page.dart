@@ -260,7 +260,7 @@ class AboutPage extends StatelessWidget {
                 subtitle: AppInfo.license,
                 onTap: () => showLicensePage(
                   context: context,
-                  applicationName: AppInfo.appName,
+                  applicationName: 'Pixel Player',
                   applicationVersion: AppInfo.displayVersion,
                   applicationLegalese: AppInfo.copyright,
                 ),
@@ -384,7 +384,7 @@ class _AppHeaderCard extends StatelessWidget {
               ),
               SizedBox(height: titleGap),
               Text(
-                AppInfo.appName,
+                'Pixel Player',
                 textAlign: TextAlign.center,
                 style: Theme.of(context).textTheme.headlineSmall?.copyWith(
                   fontWeight: FontWeight.bold,
