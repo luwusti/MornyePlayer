@@ -1685,6 +1685,17 @@ extension _QueueTabItemWidgets on _QueueTabState {
       valueListenable: fileExistsListenable,
       builder: (context, fileExists, child) {
         if (fileExists) {
+          if (!grid) {
+            return Builder(
+              builder: (buttonContext) => AppIconButton(
+                icon: const AppIcon(Icons.more_vert),
+                tooltip: MaterialLocalizations.of(context).moreButtonTooltip,
+                onPressed: () => menu(
+                  contextMenuPositionBelow(buttonContext) ?? Offset.zero,
+                ),
+              ),
+            );
+          }
           final button = SongRowButton(
             playButton: _LibraryPlaybackButton(
               playbackKey: playbackKey,
@@ -1696,7 +1707,7 @@ extension _QueueTabItemWidgets on _QueueTabState {
               grid: grid,
             ),
             onOpenDetails: open,
-            size: grid ? SongRowButtonSize.grid : SongRowButtonSize.list,
+            size: SongRowButtonSize.grid,
           );
           if (!grid || !RowActionHost.enabled(context)) return button;
           // On a computer reveal under the pointer and for the current song.
@@ -1746,7 +1757,7 @@ extension _QueueTabItemWidgets on _QueueTabState {
         isSelected: isSelected,
         onTap: onTap,
         onContextMenu: menu,
-        onLongPress: onLongPress,
+        onLongPress: null,
         onPlay: play,
         onOpenDetails: open,
         fileExists: isDesktopPlatform ? null : fileExistsListenable,
@@ -1761,7 +1772,7 @@ extension _QueueTabItemWidgets on _QueueTabState {
         isSelected: isSelected,
         onTap: onTap,
         onContextMenu: menu,
-        onLongPress: onLongPress,
+        onLongPress: null,
         trailing: !_isSelectionMode || isDesktopPlatform ? trailing : null,
       );
     }
@@ -1807,7 +1818,7 @@ extension _QueueTabItemWidgets on _QueueTabState {
       leadingArtwork: true,
       onTap: onTap,
       onContextMenu: menu,
-      onLongPress: onLongPress,
+      onLongPress: null,
       leading: leading,
       title: item.trackName,
       subtitle: subtitle,
