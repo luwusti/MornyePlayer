@@ -699,7 +699,7 @@ class _SleevesPageState extends ConsumerState<_SleevesPage>
       controller: home._urlController,
       samplesBackdrop: false,
       focusNode: home._searchFocusNode,
-      hintText: home._getSearchHint(),
+      hintText: context.l10n.librarySearchHint,
       clearTooltip: context.l10n.dialogClear,
       onClear: _startOver,
       prefixIcon: GlyphSwap(
@@ -712,38 +712,13 @@ class _SleevesPageState extends ConsumerState<_SleevesPage>
               )
             : const AppIcon(Icons.search),
       ),
-      suffixIcon: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          if (!_active &&
-              home._urlController.text.isEmpty &&
-              _plainSearchRows(context))
-            _FeedSourceButton(onChanged: () => home._feedCover.value = null),
-          GlyphSwap(
-            value: home._urlController.text.isEmpty,
-            child: home._urlController.text.isEmpty
-                ? AppIconButton(
-                    key: home._microphoneKey,
-                    icon: const AppIcon.adaptive(Icons.mic),
-                    onPressed: home._openMusicRecognition,
-                    tooltip: context.l10n.recognizeSearchTooltip,
-                  )
-                : AppIconButton(
-                    icon: const Icon(Icons.clear),
-                    onPressed: _startOver,
-                    tooltip: context.l10n.dialogClear,
-                  ),
-          ),
-          _FollowTone(
-            cover: _openCover,
-            child: _SearchProviderDropdown(
-              badgeBusy: widget.busy,
-              onProviderChanged: () => home._onSearchProviderChanged(),
+      suffixIcon: home._urlController.text.isEmpty
+          ? null
+          : AppIconButton(
+              icon: const Icon(Icons.clear),
+              onPressed: _startOver,
+              tooltip: context.l10n.dialogClear,
             ),
-          ),
-          const SizedBox(width: 6),
-        ],
-      ),
       onSubmitted: (_) {
         home._onSearchSubmitted();
         if (isDesktopPlatform) _keys.requestFocus();
