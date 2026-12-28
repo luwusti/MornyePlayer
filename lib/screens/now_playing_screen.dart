@@ -959,7 +959,22 @@ class _NowPlayingScreenState extends ConsumerState<NowPlayingScreen> {
                       onPressed: () => _showQueueSheet(context, colorScheme),
                     ),
                   ],
-                  // 3-dot menu removed from Now Playing (kept only in Library).
+                  Builder(
+                    builder: (button) => AppIconButton(
+                      color: overCover ? Colors.white : null,
+                      tooltip: MaterialLocalizations.of(
+                        context,
+                      ).moreButtonTooltip,
+                      icon: const AppIcon(Icons.more_vert),
+                      onPressed: () => _showMoreActions(
+                        context: context,
+                        mediaItem: mediaItem,
+                        source: source,
+                        colorScheme: colorScheme,
+                        at: contextMenuPositionBelow(button),
+                      ),
+                    ),
+                  ),
                 ],
         ),
       ),
@@ -1171,13 +1186,13 @@ class _NowPlayingScreenState extends ConsumerState<NowPlayingScreen> {
                             builder: (context, footer) {
                               final segment = math.min(
                                 PlayerPlaybackModeToolbar.segmentWidth,
-                                (footer.maxWidth - 28 - 3 * 6) / 4,
+                                (footer.maxWidth - 36 - 2 * 6) / 3,
                               );
                               return Center(
                                 child: Container(
                                   padding: const EdgeInsets.symmetric(
-                                    horizontal: 8,
-                                    vertical: 5,
+                                    horizontal: 10,
+                                    vertical: 6,
                                   ),
                                   decoration: BoxDecoration(
                                     color: footerScheme.surfaceContainerHigh
@@ -1198,7 +1213,7 @@ class _NowPlayingScreenState extends ConsumerState<NowPlayingScreen> {
                                           color: colorScheme.onSurfaceVariant,
                                           pillScheme: footerScheme,
                                         ),
-                                        const SizedBox(width: 4),
+                                        const SizedBox(width: 6),
                                         PlayerSleepButton(
                                           colorScheme: colorScheme,
                                           width: segment,
@@ -1210,7 +1225,7 @@ class _NowPlayingScreenState extends ConsumerState<NowPlayingScreen> {
                                           width: segment,
                                           pillScheme: footerScheme,
                                         ),
-                                        const SizedBox(width: 4),
+                                        const SizedBox(width: 6),
                                         ExpressiveIconButton(
                                           key: const ValueKey(
                                             'material-transcript-toggle',
@@ -1234,29 +1249,6 @@ class _NowPlayingScreenState extends ConsumerState<NowPlayingScreen> {
                                           onPressed: _toggleMaterialLyrics,
                                         ),
                                       ] else ...[
-                                        ExpressiveIconButton(
-                                          key: const ValueKey(
-                                            'material-lyrics-toggle',
-                                          ),
-                                          tooltip: _currentPage == 1
-                                              ? context.l10n.nowPlayingTabPlayer
-                                              : context
-                                                    .l10n
-                                                    .nowPlayingTabLyrics,
-                                          selected: _showsPage(1),
-                                          width: segment,
-                                          foregroundColor: _showsPage(1)
-                                              ? footerScheme.onPrimaryContainer
-                                              : colorScheme.onSurfaceVariant,
-                                          backgroundColor: _showsPage(1)
-                                              ? footerScheme.primaryContainer
-                                              : Colors.transparent,
-                                          icon: const AppIcon(
-                                            Icons.lyrics_outlined,
-                                          ),
-                                          onPressed: _toggleMaterialLyrics,
-                                        ),
-                                        const SizedBox(width: 4),
                                         UpNextPart(
                                           role: UpNextPartRole.modes,
                                           child: PlayerPlaybackModeToolbar(
@@ -1264,14 +1256,49 @@ class _NowPlayingScreenState extends ConsumerState<NowPlayingScreen> {
                                             width: segment,
                                           ),
                                         ),
+                                        const SizedBox(width: 6),
+                                        Consumer(
+                                          builder: (context, loveRef, _) {
+                                            final loved = watchPlayerItemLoved(
+                                              loveRef,
+                                              mediaItem,
+                                            );
+                                            return ExpressiveIconButton(
+                                              key: const ValueKey(
+                                                'material-favorite-toggle',
+                                              ),
+                                              tooltip: loved
+                                                  ? context
+                                                        .l10n
+                                                        .trackOptionRemoveFromLoved
+                                                  : context
+                                                        .l10n
+                                                        .trackOptionAddToLoved,
+                                              selected: loved,
+                                              width: segment,
+                                              foregroundColor: loved
+                                                  ? colorScheme.error
+                                                  : colorScheme
+                                                        .onSurfaceVariant,
+                                              backgroundColor: loved
+                                                  ? colorScheme.errorContainer
+                                                        .withValues(alpha: 0.45)
+                                                  : Colors.transparent,
+                                              icon: AppIcon(
+                                                loved
+                                                    ? Icons.favorite
+                                                    : Icons.favorite_border,
+                                              ),
+                                              onPressed: () =>
+                                                  togglePlayerItemLoved(
+                                                    context,
+                                                    loveRef,
+                                                    mediaItem,
+                                                  ),
+                                            );
+                                          },
+                                        ),
                                       ],
-                                      const SizedBox(width: 4),
-                                      AudioOutputButton(
-                                        color: colorScheme.onSurfaceVariant,
-                                        backgroundColor: Colors.transparent,
-                                        width: segment,
-                                        linkDevices: materialPhone,
-                                      ),
                                     ],
                                   ),
                                 ),
@@ -1398,7 +1425,7 @@ class _NowPlayingScreenState extends ConsumerState<NowPlayingScreen> {
                     MaterialPlayerBackdrop.mediumFadeStart,
                     coverFade,
                   ),
-                  wholeCover: wholeCover,
+                  wholeCover: true,
                   titleTop: _titleTop,
                   movingBackground: movingBackground,
                   playsMotionArtwork: true,
@@ -2130,71 +2157,108 @@ class _NowPlayingScreenState extends ConsumerState<NowPlayingScreen> {
       colorScheme: colorScheme,
       transfer: transfer,
     );
-    if (!widget.embedded && materialRefreshedLayout(context)) {
-      final cover = _currentPage != 0
-          ? _compactArtworkKey
-          : _expandedArtworkKey;
-      await showSongMenu(
-        context,
-        at: at,
-        from: cover.currentContext,
-        lifts: cover.currentContext != null,
-        menu: (sheet, sheetRef) {
-          final settings = sheetRef.watch(settingsProvider);
-          // Both change on a page of this sheet or behind it.
-          final sleepTimerSubtitle = _sleepTimerSubtitle(sheet, controller);
-          final tempoSubtitle = kind.isSpoken
-              ? spokenTempoSummary(
-                  sheet.l10n,
-                  support: playbackTempoSupport.value,
-                )
-              : playbackTempoSettingsSummary(
-                  sheet.l10n,
-                  settings,
-                  support: playbackTempoSupport.value,
-                  own: sheetRef.watch(playerSongTempoProvider),
-                );
-          final rows = kind.isSong
-              ? _songMoreRows(
-                  sheet,
-                  mediaItem,
-                  source: source,
-                  loved: watchPlayerItemLoved(sheetRef, mediaItem),
-                  sendToDesktop: sendToDesktop,
-                  sendIcon: linkClient == null
-                      ? null
-                      : linkSendToHostIcon(linkClient),
-                  saveToPhone: saveToPhone,
-                  sleepTimerSubtitle: sleepTimerSubtitle,
-                  tempoSubtitle: tempoSubtitle,
-                  volumeShown: settings.playerShowVolume,
-                )
-              : _kindMoreActions(
-                  sheet,
-                  mediaItem,
-                  kind,
-                  sleepTimerSubtitle: sleepTimerSubtitle,
-                  tempoSubtitle: tempoSubtitle,
-                  volumeShown: settings.playerShowVolume,
-                  menuRef: sheetRef,
-                );
-          return SongMenu(
-            subject: MenuSubject(
-              title: mediaItem.title,
-              subtitle: playerSubtitle(sheet, sheetRef, mediaItem),
-              art: mediaItem.artUri?.toString(),
-              icon: kind.isLive ? Icons.radio : Icons.music_note,
+    if (!widget.embedded && !context.isMornye && kind.isSong) {
+      final action = await showAppBottomSheet<String>(
+        context: context,
+        useRootNavigator: true,
+        backgroundColor: colorScheme.surfaceContainerHigh,
+        title: mediaItem.title,
+        subtitle: playerSubtitle(context, ref, mediaItem, listen: false),
+        maxHeightFactor: 0.72,
+        builder: (sheetContext) {
+          final groups = _songMoreRows(
+            sheetContext,
+            mediaItem,
+            source: source,
+            loved: loved,
+            sendToDesktop: null,
+            sendIcon: null,
+            saveToPhone: false,
+            sleepTimerSubtitle: sleepTimerSubtitle,
+            tempoSubtitle: tempoSubtitle,
+            volumeShown: volumeShown,
+          );
+          final rows = [for (final group in groups) ...group];
+          final sheetScheme = Theme.of(sheetContext).colorScheme;
+          return SingleChildScrollView(
+            padding: const EdgeInsets.fromLTRB(16, 4, 16, 20),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                for (final (index, row) in rows.indexed)
+                  Padding(
+                    padding: EdgeInsets.only(
+                      bottom: index < rows.length - 1 ? 10 : 0,
+                    ),
+                    child: Material(
+                      color: sheetScheme.surfaceContainerHighest,
+                      borderRadius: BorderRadius.circular(18),
+                      clipBehavior: Clip.antiAlias,
+                      child: InkWell(
+                        onTap: () => Navigator.of(sheetContext).pop(row.value),
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 18,
+                            vertical: 16,
+                          ),
+                          child: Row(
+                            children: [
+                              AppIcon(
+                                row.icon,
+                                size: 22,
+                                color: row.iconColor ?? sheetScheme.onSurface,
+                              ),
+                              const SizedBox(width: 14),
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    Text(
+                                      row.title,
+                                      style: Theme.of(sheetContext)
+                                          .textTheme
+                                          .titleSmall
+                                          ?.copyWith(
+                                            fontWeight: FontWeight.w600,
+                                            color: sheetScheme.onSurface,
+                                          ),
+                                    ),
+                                    if (row.subtitle != null &&
+                                        row.subtitle!.isNotEmpty) ...[
+                                      const SizedBox(height: 2),
+                                      Text(
+                                        row.subtitle!,
+                                        style: Theme.of(sheetContext)
+                                            .textTheme
+                                            .bodySmall
+                                            ?.copyWith(
+                                              color:
+                                                  sheetScheme.onSurfaceVariant,
+                                            ),
+                                      ),
+                                    ],
+                                  ],
+                                ),
+                              ),
+                              if (row.arrow)
+                                AppIcon(
+                                  Icons.chevron_right,
+                                  size: 20,
+                                  color: sheetScheme.onSurfaceVariant,
+                                ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+              ],
             ),
-            groups: [
-              for (final group in rows)
-                [
-                  for (final row in group)
-                    _menuMoreAction(sheet, sheetRef, row, run),
-                ],
-            ],
           );
         },
       );
+      await run(action);
       return;
     }
     final action = context.isMornye
@@ -2378,74 +2442,32 @@ class _NowPlayingScreenState extends ConsumerState<NowPlayingScreen> {
     final l10n = sheetContext.l10n;
     return [
       [
-        // Both act at once or open a sheet: no page arrow.
         _MoreRow(
-          'favorite',
-          loved ? Icons.favorite : Icons.favorite_border,
-          loved ? l10n.trackOptionRemoveFromLoved : l10n.trackOptionAddToLoved,
-          iconColor: loved ? Theme.of(sheetContext).colorScheme.error : null,
-          arrow: false,
+          'shareLyrics',
+          Icons.format_quote_outlined,
+          l10n.lyricsShareTitle,
         ),
+        _MoreRow('share', Icons.share_outlined, l10n.trackMetadataShare),
         _MoreRow(
           'playlist',
           Icons.playlist_add,
           l10n.collectionAddToPlaylist,
           arrow: false,
         ),
-        if ((mediaItem.album ?? '').trim().isNotEmpty)
-          _MoreRow('album', Icons.album_outlined, l10n.homeGoToAlbum),
-        _MoreRow('share', Icons.share_outlined, l10n.trackMetadataShare),
       ],
       [
-        _MoreRow('details', Icons.info_outline, l10n.nowPlayingDetails),
-        if (mediaItem.artUri != null)
-          _MoreRow('viewCover', Icons.image_outlined, l10n.coverViewerOpen),
+        if (ref.read(sleepTimerAvailableProvider))
+          _MoreRow(
+            'sleepTimer',
+            Icons.bedtime_outlined,
+            l10n.nowPlayingSleepTimer,
+            subtitle: sleepTimerSubtitle,
+          ),
         _MoreRow(
-          'shareLyrics',
-          Icons.format_quote_outlined,
-          l10n.lyricsShareTitle,
-        ),
-      ],
-      [
-        // Each acts at once and opens nothing: no page arrow.
-        if ((sendToDesktop, sendIcon) case (final name?, final icon?))
-          _MoreRow(
-            'linkSend',
-            icon,
-            l10n.linkSendToDesktop(name),
-            arrow: false,
-          ),
-        if (saveToPhone)
-          _MoreRow(
-            'linkSave',
-            Icons.phone_android,
-            l10n.linkSaveToPhone,
-            arrow: false,
-          ),
-        if (!saveToPhone && canSaveNetworkOfflineSource(source))
-          _MoreRow(
-            'networkOffline',
-            Icons.download_for_offline_outlined,
-            l10n.offlineSave,
-            arrow: false,
-          ),
-      ],
-      _playbackMoreRows(
-        l10n,
-        sleepTimerSubtitle: sleepTimerSubtitle,
-        tempo: (l10n.playbackTempoTitle, tempoSubtitle),
-        volumeShown: volumeShown,
-      ),
-      [
-        _MoreRow(
-          'external',
-          Icons.open_in_new,
-          l10n.nowPlayingOpenInExternalPlayer,
-          trailing: AppIcon(
-            Icons.open_in_new,
-            size: 18,
-            color: Theme.of(sheetContext).colorScheme.onSurfaceVariant,
-          ),
+          'tempo',
+          Icons.speed,
+          l10n.playbackTempoTitle,
+          subtitle: tempoSubtitle,
         ),
       ],
     ];
