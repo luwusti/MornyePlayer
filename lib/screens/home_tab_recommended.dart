@@ -217,6 +217,9 @@ class _HomeRecommendedSectionState
 
   @override
   Widget build(BuildContext context) {
+    // Offline Pixel Player build: hide online "Recomendado para ti" shelf.
+    return const SizedBox.shrink();
+    // ignore: dead_code
     final title = context.l10n.homeRecommendedForYou;
     final block = _block!;
     void showAll() =>
