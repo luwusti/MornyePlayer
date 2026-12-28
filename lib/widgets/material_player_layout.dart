@@ -509,15 +509,12 @@ class MaterialPlayerLayout extends StatelessWidget {
           );
         }
 
-        // Every upright phone keeps the volume row at any Interface size.
-        // Only a column too short for it leaves it to the keys.
-        final showVolume =
-            height >=
-            MediaQuery.textScalerOf(context).scale(_volumeMinColumnHeight);
+        // Volume slider removed in Pixel Player; keep vertical spacing tight.
+        const showVolume = false;
         const titleGap = 12.0;
         final titleTop = fullScreenArtwork ? this.titleTop : null;
         return Padding(
-          padding: const EdgeInsets.only(bottom: 8),
+          padding: const EdgeInsets.only(bottom: 4),
           child: Column(
             children: [
               Expanded(
@@ -707,6 +704,33 @@ class MaterialPlayerLayout extends StatelessWidget {
                           ],
                         ),
                       ),
+                      if (kind.isSong && !compact && onOpenLyrics != null) ...[
+                        const SizedBox(width: 12),
+                        Material(
+                          color: showLyrics
+                              ? colorScheme.primaryContainer
+                              : colorScheme.surfaceContainerHigh.withValues(
+                                  alpha: 0.85,
+                                ),
+                          borderRadius: BorderRadius.circular(16),
+                          child: InkWell(
+                            borderRadius: BorderRadius.circular(16),
+                            onTap: onOpenLyrics,
+                            child: Padding(
+                              padding: const EdgeInsets.all(10),
+                              child: Icon(
+                                showLyrics
+                                    ? Icons.lyrics
+                                    : Icons.lyrics_outlined,
+                                size: 22,
+                                color: showLyrics
+                                    ? colorScheme.onPrimaryContainer
+                                    : colorScheme.onSurfaceVariant,
+                              ),
+                            ),
+                          ),
+                        ),
+                      ],
                     ],
                   ),
                 ),
@@ -752,25 +776,12 @@ class MaterialPlayerLayout extends StatelessWidget {
             phoneLayout: phone && !compact,
             kind: kind,
           ),
-          if (showVolume)
-            // The player menu can hide it; the hardware buttons still apply.
-            // The gap stays so the transport keeps its room above the
-            // footer. A phone shows it only once chosen.
-            Consumer(
-              builder: (context, ref, _) => Padding(
-                padding: EdgeInsets.only(top: compact ? 8 : 12),
-                child:
-                    ref.watch(
-                      settingsProvider.select((s) => s.playerShowVolume),
-                    )
-                    ? const PlayerVolumeControl()
-                    : null,
-              ),
-            )
-          else if (compact)
+          if (compact)
             // A phone on its side: the wide transport ends right over the
             // footer's buttons.
-            const SizedBox(height: 12),
+            const SizedBox(height: 12)
+          else
+            const SizedBox(height: 8),
         ].map(_band),
     ];
   }
