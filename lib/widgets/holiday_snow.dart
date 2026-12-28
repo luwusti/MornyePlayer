@@ -21,12 +21,8 @@ class HolidaySnow extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final falling =
-        ref.watch(holidayDecorationProvider) &&
-        !context.isMornye &&
-        !isDesktopPlatform &&
-        !isAndroidTv &&
-        !MediaQuery.disableAnimationsOf(context);
+    // Seasonal holiday snow disabled permanently in Pixel Player.
+    const falling = false;
     final scheme = Theme.of(context).colorScheme;
     final dark = scheme.brightness == Brightness.dark;
     return Snowfall(
