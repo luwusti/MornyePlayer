@@ -916,25 +916,22 @@ class _NowPlayingScreenState extends ConsumerState<NowPlayingScreen> {
                       )
               : SleepTimerPill(
                   colorScheme: colorScheme,
-                  // A phone's page needs no name: the cover and title say it.
-                  title: materialPhone
-                      ? null
-                      : Semantics(
-                          header: true,
-                          // As the bar names its page on each platform.
-                          namesRoute: switch (Theme.of(context).platform) {
-                            TargetPlatform.iOS || TargetPlatform.macOS => null,
-                            _ => true,
-                          },
-                          child: Text(
-                            context.l10n.nowPlayingTitle,
-                            // The app theme's title style carries its own
-                            // colour.
-                            style: overCover
-                                ? const TextStyle(color: Colors.white)
-                                : null,
-                          ),
-                        ),
+                  title: Semantics(
+                    header: true,
+                    namesRoute: switch (Theme.of(context).platform) {
+                      TargetPlatform.iOS || TargetPlatform.macOS => null,
+                      _ => true,
+                    },
+                    child: Text(
+                      context.l10n.nowPlayingTitle,
+                      style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                        fontWeight: FontWeight.w600,
+                        color: overCover
+                            ? Colors.white
+                            : colorScheme.onSurface,
+                      ),
+                    ),
+                  ),
                 ),
           centerTitle: true,
           // The title says it is one; the sleep timer's pill is a button.
@@ -962,22 +959,7 @@ class _NowPlayingScreenState extends ConsumerState<NowPlayingScreen> {
                       onPressed: () => _showQueueSheet(context, colorScheme),
                     ),
                   ],
-                  Builder(
-                    builder: (button) => AppIconButton(
-                      color: overCover ? Colors.white : null,
-                      tooltip: MaterialLocalizations.of(
-                        context,
-                      ).moreButtonTooltip,
-                      icon: const AppIcon(Icons.more_vert),
-                      onPressed: () => _showMoreActions(
-                        context: context,
-                        mediaItem: mediaItem,
-                        source: source,
-                        colorScheme: colorScheme,
-                        at: contextMenuPositionBelow(button),
-                      ),
-                    ),
-                  ),
+                  // 3-dot menu removed from Now Playing (kept only in Library).
                 ],
         ),
       ),
@@ -1184,101 +1166,115 @@ class _NowPlayingScreenState extends ConsumerState<NowPlayingScreen> {
                         )
                       else if (!mornye)
                         Padding(
-                          padding: const EdgeInsets.symmetric(horizontal: 28),
+                          padding: const EdgeInsets.symmetric(horizontal: 24),
                           child: LayoutBuilder(
                             builder: (context, footer) {
-                              // Four segments and their gaps; a narrow phone
-                              // narrows them evenly instead of overflowing.
                               final segment = math.min(
                                 PlayerPlaybackModeToolbar.segmentWidth,
-                                (footer.maxWidth - 3 * context.tokens.gapSm) /
-                                    4,
+                                (footer.maxWidth - 28 - 3 * 6) / 4,
                               );
-                              return Row(
-                                mainAxisAlignment:
-                                    MainAxisAlignment.spaceBetween,
-                                children: [
-                                  // A station keeps a place among its stations
-                                  // and a sleep timer here; talk its sleep timer.
-                                  if (kind.isLive) ...[
-                                    PlayerStationFavoriteButton(
-                                      mediaItem: mediaItem,
-                                      width: segment,
-                                      color: colorScheme.onSurfaceVariant,
-                                      pillScheme: footerScheme,
-                                    ),
-                                    PlayerSleepButton(
-                                      colorScheme: colorScheme,
-                                      width: segment,
-                                      pillScheme: footerScheme,
-                                    ),
-                                  ] else if (kind.isSpoken) ...[
-                                    PlayerSleepButton(
-                                      colorScheme: colorScheme,
-                                      width: segment,
-                                      pillScheme: footerScheme,
-                                    ),
-                                    // A pill like the lyrics toggle of a song.
-                                    ExpressiveIconButton(
-                                      key: const ValueKey(
-                                        'material-transcript-toggle',
-                                      ),
-                                      tooltip: _currentPage == 1
-                                          ? context.l10n.nowPlayingTabPlayer
-                                          : context.l10n.nowPlayingTranscript,
-                                      selected: _showsPage(1),
-                                      width: segment,
-                                      foregroundColor: _showsPage(1)
-                                          ? footerScheme.onPrimaryContainer
-                                          : colorScheme.onSurfaceVariant,
-                                      backgroundColor: _showsPage(1)
-                                          ? footerScheme.primaryContainer
-                                          : footerScheme.surfaceContainerHigh,
-                                      icon: const AppIcon(
-                                        Icons.subtitles_outlined,
-                                      ),
-                                      onPressed: _toggleMaterialLyrics,
-                                    ),
-                                  ] else ...[
-                                    // Filled pills like the shuffle and repeat
-                                    // segments between them.
-                                    ExpressiveIconButton(
-                                      key: const ValueKey(
-                                        'material-lyrics-toggle',
-                                      ),
-                                      tooltip: _currentPage == 1
-                                          ? context.l10n.nowPlayingTabPlayer
-                                          : context.l10n.nowPlayingTabLyrics,
-                                      selected: _showsPage(1),
-                                      width: segment,
-                                      foregroundColor: _showsPage(1)
-                                          ? footerScheme.onPrimaryContainer
-                                          : colorScheme.onSurfaceVariant,
-                                      backgroundColor: _showsPage(1)
-                                          ? footerScheme.primaryContainer
-                                          : footerScheme.surfaceContainerHigh,
-                                      icon: const AppIcon(
-                                        Icons.lyrics_outlined,
-                                      ),
-                                      onPressed: _toggleMaterialLyrics,
-                                    ),
-                                    UpNextPart(
-                                      role: UpNextPartRole.modes,
-                                      child: PlayerPlaybackModeToolbar(
-                                        colorScheme: footerScheme,
-                                        width: segment,
-                                      ),
-                                    ),
-                                  ],
-                                  AudioOutputButton(
-                                    color: colorScheme.onSurfaceVariant,
-                                    backgroundColor:
-                                        footerScheme.surfaceContainerHigh,
-                                    width: segment,
-                                    // A phone's header has no Devices button.
-                                    linkDevices: materialPhone,
+                              return Center(
+                                child: Container(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 8,
+                                    vertical: 5,
                                   ),
-                                ],
+                                  decoration: BoxDecoration(
+                                    color: footerScheme.surfaceContainerHigh
+                                        .withValues(alpha: 0.92),
+                                    borderRadius: BorderRadius.circular(999),
+                                    border: Border.all(
+                                      color: colorScheme.outlineVariant
+                                          .withValues(alpha: 0.22),
+                                    ),
+                                  ),
+                                  child: Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      if (kind.isLive) ...[
+                                        PlayerStationFavoriteButton(
+                                          mediaItem: mediaItem,
+                                          width: segment,
+                                          color: colorScheme.onSurfaceVariant,
+                                          pillScheme: footerScheme,
+                                        ),
+                                        const SizedBox(width: 4),
+                                        PlayerSleepButton(
+                                          colorScheme: colorScheme,
+                                          width: segment,
+                                          pillScheme: footerScheme,
+                                        ),
+                                      ] else if (kind.isSpoken) ...[
+                                        PlayerSleepButton(
+                                          colorScheme: colorScheme,
+                                          width: segment,
+                                          pillScheme: footerScheme,
+                                        ),
+                                        const SizedBox(width: 4),
+                                        ExpressiveIconButton(
+                                          key: const ValueKey(
+                                            'material-transcript-toggle',
+                                          ),
+                                          tooltip: _currentPage == 1
+                                              ? context.l10n.nowPlayingTabPlayer
+                                              : context
+                                                    .l10n
+                                                    .nowPlayingTranscript,
+                                          selected: _showsPage(1),
+                                          width: segment,
+                                          foregroundColor: _showsPage(1)
+                                              ? footerScheme.onPrimaryContainer
+                                              : colorScheme.onSurfaceVariant,
+                                          backgroundColor: _showsPage(1)
+                                              ? footerScheme.primaryContainer
+                                              : Colors.transparent,
+                                          icon: const AppIcon(
+                                            Icons.subtitles_outlined,
+                                          ),
+                                          onPressed: _toggleMaterialLyrics,
+                                        ),
+                                      ] else ...[
+                                        ExpressiveIconButton(
+                                          key: const ValueKey(
+                                            'material-lyrics-toggle',
+                                          ),
+                                          tooltip: _currentPage == 1
+                                              ? context.l10n.nowPlayingTabPlayer
+                                              : context
+                                                    .l10n
+                                                    .nowPlayingTabLyrics,
+                                          selected: _showsPage(1),
+                                          width: segment,
+                                          foregroundColor: _showsPage(1)
+                                              ? footerScheme.onPrimaryContainer
+                                              : colorScheme.onSurfaceVariant,
+                                          backgroundColor: _showsPage(1)
+                                              ? footerScheme.primaryContainer
+                                              : Colors.transparent,
+                                          icon: const AppIcon(
+                                            Icons.lyrics_outlined,
+                                          ),
+                                          onPressed: _toggleMaterialLyrics,
+                                        ),
+                                        const SizedBox(width: 4),
+                                        UpNextPart(
+                                          role: UpNextPartRole.modes,
+                                          child: PlayerPlaybackModeToolbar(
+                                            colorScheme: footerScheme,
+                                            width: segment,
+                                          ),
+                                        ),
+                                      ],
+                                      const SizedBox(width: 4),
+                                      AudioOutputButton(
+                                        color: colorScheme.onSurfaceVariant,
+                                        backgroundColor: Colors.transparent,
+                                        width: segment,
+                                        linkDevices: materialPhone,
+                                      ),
+                                    ],
+                                  ),
+                                ),
                               );
                             },
                           ),
