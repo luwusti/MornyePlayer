@@ -759,7 +759,7 @@ class _LibraryTracksFolderScreenState
                               onTap: isSelectionMode
                                   ? () => toggleSelection(entry.key)
                                   : null,
-                              onLongPress: () => holdToSelect(entry.key),
+                              onLongPress: null,
                             ),
                           ),
                         ),
@@ -1591,18 +1591,15 @@ class _LibraryTracksFolderScreenState
               ],
             )
           : null,
-      // Play is the one wide action, between Download All and Shuffle.
       actions: count == 0 || _editingOrder
           ? null
           : plain
-          // Shuffle, Play, then Download All, as the album pages order them.
           ? Row(
               mainAxisSize: MainAxisSize.min,
               spacing: 12,
               children: [
                 _buildShuffleButton(),
                 _buildPlayAllCenterButton(_folderData.tracks),
-                _buildDownloadAllCenterButton(_folderData.tracks, count),
               ],
             )
           : Builder(
@@ -1611,12 +1608,6 @@ class _LibraryTracksFolderScreenState
                 HeroPlace.row => HeroActionRow(
                   children: [
                     HeroRowButton(
-                      key: const ValueKey('collection-download-all'),
-                      icon: Icons.download_rounded,
-                      label: context.l10n.downloadAllCount(count),
-                      onPressed: () => _confirmDownloadAll(_folderData.tracks),
-                    ),
-                    HeroRowButton(
                       key: const ValueKey('collection-shuffle'),
                       icon: Icons.shuffle,
                       label: context.l10n.actionShuffle,
@@ -1624,12 +1615,10 @@ class _LibraryTracksFolderScreenState
                     ),
                   ],
                 ),
-                // A computer's Play is as wide as its label.
                 _ when isDesktopPlatform => Row(
                   mainAxisSize: MainAxisSize.min,
                   spacing: 10,
                   children: [
-                    _buildDownloadAllCenterButton(_folderData.tracks, count),
                     Flexible(
                       child: _buildPlayAllCenterButton(_folderData.tracks),
                     ),
@@ -1637,10 +1626,9 @@ class _LibraryTracksFolderScreenState
                   ],
                 ),
                 _ => ExpressiveButtonGroup(
-                  flexible: const {1},
+                  flexible: const {0},
                   spacing: 8,
                   children: [
-                    _buildDownloadAllCenterButton(_folderData.tracks, count),
                     _buildPlayAllCenterButton(_folderData.tracks),
                     _buildShuffleButton(),
                   ],
@@ -1835,9 +1823,7 @@ class _LibraryTracksFolderScreenState
             onSelected: () => _exportAsM3u8(context, title, _savedEntries),
           ),
         ],
-        if (isPlaylistMode) ?linkTrackTransferAction(context, ref, tracks),
-        if (_keptCollection(playlist) case final collection?)
-          ?linkKeepAction(context, ref, collection),
+
       ],
       if (linkTransfers) desktopLinkTransferTrackActions(context, ref, tracks),
       [
