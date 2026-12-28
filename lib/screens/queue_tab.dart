@@ -1631,20 +1631,7 @@ class _QueueTabState extends ConsumerState<QueueTab> {
         _specialCollectionEntries(collectionState).length;
     // Folder discovery can finish after Songs is on screen. Only an
     // otherwise empty Library needs its result to reveal the search field.
-    final showSearchField =
-        hasQueueItems ||
-        hasLibraryContent ||
-        hasAnyLibraryItems ||
-        hasActiveSearch ||
-        collectionCount > 0 ||
-        (localLibraryEnabled &&
-            (widget.librarySection == null ||
-                historyFilterMode == 'playlists') &&
-            ref.watch(
-              folderPlaylistsProvider.select(
-                (files) => files.value?.isNotEmpty ?? false,
-              ),
-            ));
+    const showSearchField = false;
     final songsTable = _songsTableLayout(context, historyFilterMode);
     // A computer's other section pages keep the search in the toolbar too.
     final toolbarSearch =
@@ -1824,18 +1811,7 @@ class _QueueTabState extends ConsumerState<QueueTab> {
                     () => AppSliverHeader.tabRoot(
                       title: context.l10n.navLibrary,
                       alignToContent: true,
-                      // A count known as the page shows does not fade in.
-                      headingNote: ahead != null
-                          ? const SizedBox.shrink()
-                          : covers
-                          ? _pageCountNote(
-                              mode: historyFilterMode,
-                              searching: searchingLibrary,
-                              counts: queueCounts,
-                              collections: collectionState,
-                              localLibraryEnabled: localLibraryEnabled,
-                            )
-                          : null,
+                      headingNote: null,
                       actions: [
                         if (showSearchField && rootToolbarSearch)
                           _toolbarSearchField(
