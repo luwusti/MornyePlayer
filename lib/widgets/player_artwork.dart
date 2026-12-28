@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:math' as math;
+import 'dart:ui' as ui;
 
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:material_ui/material_ui.dart';
@@ -368,11 +369,29 @@ class _ArtworkCrossfadeState extends State<_ArtworkCrossfade>
   /// The opaque base, one cover still fading in and the newest one.
   static const _maxLayers = 3;
 
+  static const _blurZoomDuration = Duration(milliseconds: 1700);
+  static const _peakBlurSigma = 18.0;
+
+  bool get _useBlurZoom => widget.scale != null;
+
   /// One linear timeline per cover: the fade and the growth each run their
   /// own curve over their own share of it.
   Duration get _total {
+    if (_useBlurZoom) return _blurZoomDuration;
     final scale = widget.scale?.duration ?? Duration.zero;
     return scale > widget.motion.duration ? scale : widget.motion.duration;
+  }
+
+  static double _blurSigmaFor(double t) {
+    if (t <= 0.0 || t >= 1.0) return 0.0;
+    if (t < 0.30) {
+      return _peakBlurSigma * Curves.easeOutCubic.transform(t / 0.30);
+    }
+    if (t < 0.62) {
+      return _peakBlurSigma;
+    }
+    final out = ((t - 0.62) / 0.38).clamp(0.0, 1.0);
+    return _peakBlurSigma * (1.0 - Curves.easeInOutCubic.transform(out));
   }
 
   Animation<double> _part(_ArtworkLayer layer, AppMotionSpec motion) {
@@ -489,6 +508,25 @@ class _ArtworkCrossfadeState extends State<_ArtworkCrossfade>
       () => _show(layer),
       first: layer.first,
     );
+    if (_useBlurZoom) {
+      if (!layer.first) {
+        final zoom = layer.opacity.drive(
+          CurveTween(
+            curve: const Interval(0.18, 0.86, curve: Curves.easeOutCubic),
+          ),
+        );
+        final fade = layer.opacity.drive(
+          CurveTween(
+            curve: const Interval(0.24, 0.72, curve: Curves.easeInOutCubic),
+          ),
+        );
+        child = ScaleTransition(
+          scale: zoom.drive(Tween(begin: 0.90, end: 1.0)),
+          child: FadeTransition(opacity: fade, child: child),
+        );
+      }
+      return KeyedSubtree(key: layer.key, child: child);
+    }
     if (widget.scale case final scale?) {
       child = ScaleTransition(
         scale: _part(
@@ -506,9 +544,27 @@ class _ArtworkCrossfadeState extends State<_ArtworkCrossfade>
 
   @override
   Widget build(BuildContext context) {
-    return Stack(
+    final stack = Stack(
       fit: StackFit.expand,
       children: [for (final layer in _layers) _build(context, layer)],
+    );
+    if (!_useBlurZoom || _layers.length <= 1) return stack;
+    final active = _current;
+    return AnimatedBuilder(
+      animation: active.opacity,
+      child: stack,
+      builder: (context, child) {
+        final sigma = _blurSigmaFor(active.opacity.value);
+        if (sigma <= 0.05) return child!;
+        return ImageFiltered(
+          imageFilter: ui.ImageFilter.blur(
+            sigmaX: sigma,
+            sigmaY: sigma,
+            tileMode: TileMode.clamp,
+          ),
+          child: child,
+        );
+      },
     );
   }
 }
