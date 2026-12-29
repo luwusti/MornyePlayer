@@ -89,16 +89,17 @@ extension _QueueTabCovers on _QueueTabState {
     BuildContext context,
     int columns, {
     double headroom = 0,
+    bool overlayCaption = false,
   }) {
     final look = _coverLook(context, columns);
     final text = Theme.of(context).textTheme;
     final gap = _CoverCell.captionGap(look);
-    final double? rowGap = !look.named
-        ? null
+    final double? rowGap = overlayCaption || !look.named
+        ? 12
         : look.large
         ? 16
         : 14;
-    final caption = !look.named
+    final caption = overlayCaption || !look.named
         ? 0.0
         // The button beside the name can be taller than its two lines.
         : math.max(
@@ -158,6 +159,7 @@ extension _QueueTabCovers on _QueueTabState {
           context,
           columns,
           headroom: headroom,
+          overlayCaption: mode == 'albums',
         ),
         delegate: delegate,
       ),
@@ -383,13 +385,7 @@ extension _QueueTabCovers on _QueueTabState {
             onOpen: playlists.open,
           );
     final tools = [
-      if (!isDesktopPlatform)
-        ToolButton(
-          icon: const AppIcon(Icons.search),
-          tooltip: l10n.mornyeSearch,
-          onPressed: (_) => _openSearch(),
-        ),
-      if (shuffles)
+      if (shuffles && mode != 'all')
         ToolButton(
           icon: const AppIcon(Icons.shuffle),
           tooltip: l10n.actionShuffle,
@@ -413,6 +409,31 @@ extension _QueueTabCovers on _QueueTabState {
         ),
       ],
     ];
+    final songsStartActions = mode == 'all' && shuffles
+        ? Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              ExpressiveButton(
+                tonal: true,
+                icon: const AppIcon(Icons.shuffle, size: 18),
+                onPressed: () {
+                  final (:songs, :total) = _openSongs;
+                  _shuffleLibrarySongs(
+                    songs,
+                    complete: total > 0 && songs.length >= total,
+                  );
+                },
+                child: Text(l10n.actionShuffle),
+              ),
+              const SizedBox(width: 6),
+              AppIconButton.filledTonal(
+                tooltip: 'Ir a la canción actual',
+                icon: const AppIcon(Icons.my_location_rounded, size: 18),
+                onPressed: _scrollToCurrentPlayingSong,
+              ),
+            ],
+          )
+        : null;
     final orderLabel = sortable
         ? _sortLabel(context, _sortMode)
         : playlists?.label;
@@ -476,10 +497,13 @@ extension _QueueTabCovers on _QueueTabState {
                 pages ??
                 resting(
                   StepSwap(
-                    value: orderLabel,
+                    value: songsStartActions != null ? 'songs-shuffle' : orderLabel,
                     step: 0,
                     alignment: AlignmentDirectional.centerStart,
-                    child: order ?? const SizedBox.shrink(),
+                    child:
+                        songsStartActions ??
+                        order ??
+                        const SizedBox.shrink(),
                   ),
                 ),
             tools: group,
@@ -502,6 +526,34 @@ extension _QueueTabCovers on _QueueTabState {
           ),
         ),
       ),
+    );
+  }
+
+  void _scrollToCurrentPlayingSong() {
+    final current = ref.read(currentMediaItemProvider).value;
+    if (current == null) return;
+    final songs = _openSongs.songs;
+    if (songs.isEmpty) return;
+    final currentPath = (current.extras?['path'] as String? ?? current.id)
+        .trim();
+    final index = songs.indexWhere((item) {
+      final key = libraryPlaybackKey(item);
+      return key.path == currentPath ||
+          key.id == current.id ||
+          item.filePath.trim() == currentPath;
+    });
+    if (index < 0) return;
+    final inner = _innerPosition;
+    if (inner == null || !inner.hasContentDimensions) return;
+    final fraction = songs.length <= 1 ? 0.0 : index / (songs.length - 1);
+    final target = (fraction * inner.maxScrollExtent).clamp(
+      0.0,
+      inner.maxScrollExtent,
+    );
+    inner.animateTo(
+      target,
+      duration: const Duration(milliseconds: 350),
+      curve: Curves.easeOutCubic,
     );
   }
 
@@ -825,20 +877,16 @@ extension _QueueTabCovers on _QueueTabState {
           columns: columns,
           onTap: onTap,
           opensFromCover: true,
+          overlayCaption: true,
           title: albumName,
           highlighted: playing,
-          subtitle: (style) => Row(
-            children: [
-              Flexible(
-                child: ClickableArtistName(
-                  artistName: artistName,
-                  coverUrl: coverUrl,
-                  style: style,
-                ),
-              ),
-              if (completeness != null)
-                Text(' · ${completeness.badge}', style: style),
-            ],
+          subtitle: (style) => Text(
+            completeness != null
+                ? '$artistName · ${completeness.badge}'
+                : artistName,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: style,
           ),
           cover: _restackedCover(
             names: () => [
@@ -1135,6 +1183,7 @@ class _CoverCell extends StatelessWidget {
     this.highlighted = false,
     this.selected = false,
     this.opensFromCover = false,
+    this.overlayCaption = false,
     this.semanticLabel,
   });
 
@@ -1156,6 +1205,9 @@ class _CoverCell extends StatelessWidget {
 
   /// Whether its page grows out of the cover.
   final bool opensFromCover;
+
+  /// Whether title and subtitle sit over a bottom gradient inside the cover.
+  final bool overlayCaption;
   final String? semanticLabel;
 
   /// Between the cover and its name.
@@ -1204,12 +1256,66 @@ class _CoverCell extends StatelessWidget {
           children: [
             AspectRatio(
               aspectRatio: 1,
-              child: Stack(
-                fit: StackFit.expand,
-                children: [cover, ...overlays],
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(look.radius),
+                child: Stack(
+                  fit: StackFit.expand,
+                  children: [
+                    cover,
+                    if (overlayCaption) ...[
+                      Positioned.fill(
+                        child: IgnorePointer(
+                          child: DecoratedBox(
+                            decoration: BoxDecoration(
+                              gradient: LinearGradient(
+                                begin: Alignment.topCenter,
+                                end: Alignment.bottomCenter,
+                                stops: const [0.42, 1.0],
+                                colors: [
+                                  Colors.transparent,
+                                  Colors.black.withValues(alpha: 0.8),
+                                ],
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                      Positioned(
+                        left: 10,
+                        right: 10,
+                        bottom: 10,
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Text(
+                              title,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: (large ? text.bodyMedium : text.bodySmall)
+                                  ?.copyWith(
+                                    fontWeight: FontWeight.w700,
+                                    color: highlighted
+                                        ? colors.primaryContainer
+                                        : Colors.white,
+                                  ),
+                            ),
+                            subtitle(
+                              (large ? text.bodySmall : text.labelSmall)
+                                  ?.copyWith(
+                                    color: Colors.white.withValues(alpha: 0.82),
+                                  ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                    ...overlays,
+                  ],
+                ),
               ),
             ),
-            if (look.named) ...[
+            if (look.named && !overlayCaption) ...[
               SizedBox(height: captionGap(look)),
               if (trailing case final trailing?)
                 Row(

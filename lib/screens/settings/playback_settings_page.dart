@@ -162,9 +162,6 @@ PlaybackSettingsSection playbackSectionFor(
         l10n.libraryExternalPlayer: controls,
         l10n.libraryBuiltInPreviewPlayer: controls,
         'Discord': accounts,
-        'Last.fm': accounts,
-        'Libre.fm': accounts,
-        'ListenBrainz': accounts,
       }[label] ??
       PlaybackSettingsSection.sound;
 }
@@ -667,27 +664,11 @@ class _PlaybackSettingsPageState extends ConsumerState<PlaybackSettingsPage>
     children: [_externalPlayerRow(), _builtInPlayerRow()],
   );
 
-  /// The accounts as one connected group; a search for a service lands on
-  /// its card.
+  /// Only Discord is shown in connected accounts for Pixel Player.
   List<Widget> _accountRunSlivers() {
-    final runtime = ref.read(musicPlayerRuntimeProvider);
     final accounts = <(String, Widget Function(AccountRun run))>[
       if (Platform.isAndroid || Platform.isIOS || isDesktopPlatform)
         ('Discord', (run) => DiscordPresenceSettings(run: run, brief: true)),
-      ('Last.fm', (run) => LastfmSettings(service: runtime.lastfm, run: run)),
-      (
-        'Libre.fm',
-        (run) => LastfmSettings(
-          service: runtime.librefm,
-          serviceName: 'Libre.fm',
-          logo: AccountLogo.librefm,
-          run: run,
-        ),
-      ),
-      (
-        'ListenBrainz',
-        (run) => ListenBrainzSettings(service: runtime.listenBrainz, run: run),
-      ),
     ];
     return [
       for (final (index, (label, account)) in accounts.indexed)
@@ -1534,34 +1515,12 @@ class _PlaybackSettingsPageState extends ConsumerState<PlaybackSettingsPage>
     showDivider: false,
   );
 
-  /// Discord, Last.fm, Libre.fm and ListenBrainz, each under its header.
+  /// Only Discord is shown in connected accounts for Pixel Player.
   List<Widget> _accountSlivers() => [
     if (Platform.isAndroid || Platform.isIOS || isDesktopPlatform) ...[
       const SliverToBoxAdapter(child: SettingsSectionHeader(title: 'Discord')),
       const SliverToBoxAdapter(child: DiscordPresenceSettings()),
     ],
-    const SliverToBoxAdapter(child: SettingsSectionHeader(title: 'Last.fm')),
-    SliverToBoxAdapter(
-      child: LastfmSettings(
-        service: ref.read(musicPlayerRuntimeProvider).lastfm,
-      ),
-    ),
-    const SliverToBoxAdapter(child: SettingsSectionHeader(title: 'Libre.fm')),
-    SliverToBoxAdapter(
-      child: LastfmSettings(
-        service: ref.read(musicPlayerRuntimeProvider).librefm,
-        serviceName: 'Libre.fm',
-        logo: AccountLogo.librefm,
-      ),
-    ),
-    const SliverToBoxAdapter(
-      child: SettingsSectionHeader(title: 'ListenBrainz'),
-    ),
-    SliverToBoxAdapter(
-      child: ListenBrainzSettings(
-        service: ref.read(musicPlayerRuntimeProvider).listenBrainz,
-      ),
-    ),
   ];
 
   /// The desktop and iOS output sections; Android's is built from rows.

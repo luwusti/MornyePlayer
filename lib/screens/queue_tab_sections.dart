@@ -721,29 +721,27 @@ extension _QueueTabSections on _QueueTabState {
     final covers = _coverLibrary(context);
     Widget rows() {
       if (covers && !artists) return _genreCards(context, entries);
-      final list = covers
-          ? _artistCovers(context, entries)
-          : _LibrarySectionList(
-              sections: sections,
-              rowBuilder: (_, index, section) {
-                final entry = entries[index];
-                return _BrowseRow(
-                  key: ValueKey(
-                    artists ? 'artist_${entry.key}' : 'genre_${entry.key}',
-                  ),
-                  entry: entry,
-                  artist: artists,
-                  first: index == section.start,
-                  last: index == section.end - 1,
-                  onTap: () => pushPage<void>(
-                    context,
-                    (_) => artists
-                        ? LibraryArtistScreen(artist: entry.artist)
-                        : LibraryMixScreen.genre(genre: entry),
-                  ),
-                );
-              },
-            );
+      final list = _LibrarySectionList(
+        sections: sections,
+        rowBuilder: (_, index, section) {
+          final entry = entries[index];
+          return _BrowseRow(
+            key: ValueKey(
+              artists ? 'artist_${entry.key}' : 'genre_${entry.key}',
+            ),
+            entry: entry,
+            artist: artists,
+            first: index == section.start,
+            last: index == section.end - 1,
+            onTap: () => pushPage<void>(
+              context,
+              (_) => artists
+                  ? LibraryArtistScreen(artist: entry.artist)
+                  : LibraryMixScreen.genre(genre: entry),
+            ),
+          );
+        },
+      );
       if (!artists) return list;
       return SliverMainAxisGroup(
         slivers: [
@@ -786,7 +784,7 @@ extension _QueueTabSections on _QueueTabState {
                 SliverFillRemaining(hasScrollBody: false, child: empty())
               else
                 SliverPadding(
-                  padding: covers
+                  padding: covers && !artists
                       ? EdgeInsets.zero
                       : EdgeInsets.fromLTRB(inset, 8, inset, 0),
                   sliver: rows(),
@@ -1061,6 +1059,7 @@ class _BrowseRow extends StatelessWidget {
         cacheWidth: (52 * MediaQuery.devicePixelRatioOf(context)).ceil(),
       ),
     );
+    if (artist) return _filledRow(context, artwork);
     return _BrowseMenu(
       entry: entry,
       artist: artist,

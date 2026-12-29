@@ -1,38 +1,33 @@
+import 'dart:async';
+import 'package:audio_service/audio_service.dart' show MediaItem;
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:mornye/controllers/clickable_metadata.dart';
 import 'package:mornye/controllers/local_track_batch_actions.dart';
-import 'package:mornye/controllers/track_redownload.dart';
+import 'package:mornye/controllers/player_metadata_controller.dart';
 import 'package:mornye/services/link/link_protocol.dart'
     show isLinkPhoneSourceId;
-import 'package:mornye/services/local_track_redownload_service.dart';
 import 'package:mornye/l10n/l10n.dart';
 import 'package:mornye/models/album_track_time.dart';
 import 'package:mornye/models/unified_library_item.dart';
 import 'package:mornye/providers/library_collections_provider.dart';
 import 'package:mornye/providers/music_player_provider.dart';
+import 'package:mornye/screens/lyrics_share_screen.dart';
 import 'package:mornye/screens/track_metadata_screen.dart';
 import 'package:mornye/theme/mornye_theme.dart';
 import 'package:mornye/utils/file_access.dart'
     show isContentUri, stripCueTrackSuffix;
 import 'package:mornye/utils/saf_display_path.dart' show formatSafUriForDisplay;
+import 'package:mornye/widgets/app_snack_bar.dart';
 import 'package:mornye/widgets/cached_cover_image.dart';
+import 'package:mornye/widgets/cover_viewer.dart';
 import 'package:mornye/widgets/desktop/context_menu.dart';
-import 'package:mornye/widgets/desktop/desktop_link_transfer_actions.dart';
-import 'package:mornye/widgets/desktop/reveal_action.dart';
-import 'package:mornye/widgets/device_transfer_sheet.dart';
-import 'package:mornye/widgets/hires_batch_check_sheet.dart';
 import 'package:mornye/widgets/library_selection_playback_actions.dart';
 import 'package:mornye/widgets/playlist_picker_sheet.dart';
 import 'package:mornye/widgets/settings_group.dart'
     show materialRefreshedLayout;
 import 'package:mornye/widgets/sheet_pages.dart' show SheetFlow;
 import 'package:mornye/widgets/song_share_sheet.dart' show showSongShare;
-import 'package:mornye/widgets/track_collection_quick_actions.dart';
-import 'package:mornye/services/network_offline_saver.dart';
-import 'package:mornye/widgets/network_offline_actions.dart';
-import 'package:mornye/providers/network_upload_provider.dart';
-import 'package:mornye/widgets/network_upload_actions.dart';
 
 /// Context menu groups for library files (downloaded or scanned), acting on
 /// [items]: the selection the menu was opened on.
@@ -62,23 +57,6 @@ List<List<ContextMenuAction>> libraryTrackMenuGroups(
   final root = Navigator.of(context, rootNavigator: true).context;
   final count = items.length;
   final showPlayer = ref.read(playerUiEnabledProvider);
-  final trackInfo = count == 1 && onDone != null
-      ? libraryTrackInfoText(l10n, items.single)
-      : '';
-  // Local files that are not FLAC yet, as the selection bar's Queue FLAC.
-  final flacEligible = [
-    for (final item in items)
-      if (item.localItem case final local?
-          when LocalTrackRedownloadService.isFlacUpgradeEligible(local))
-        local,
-  ];
-  // One song can be searched online again; the file stays where it is.
-  final redownloadAction = redownloadActionFor(
-    root,
-    ref,
-    items,
-    onComplete: onDone,
-  );
 
   Future<void> enqueue({required bool playNext}) async {
     await enqueueLibraryItemsWithFeedback(
@@ -91,16 +69,15 @@ List<List<ContextMenuAction>> libraryTrackMenuGroups(
   }
 
   return [
+    if (count == 1 && onDone != null)
+      [_favoriteAction(context, ref, items.single, onDone: onDone)],
     [
-      if (onPlay != null)
+      if (showPlayer)
         ContextMenuAction(
-          icon: Icons.play_arrow_rounded,
-          label: l10n.trackMetadataPlay,
-          kind: MenuKind.play,
-          onSelected: () {
-            onDone?.call();
-            onPlay();
-          },
+          icon: Icons.queue_music,
+          label: l10n.trackAddToQueue,
+          kind: MenuKind.addToQueue,
+          onSelected: () => enqueue(playNext: false),
         ),
       if (showPlayer)
         ContextMenuAction(
@@ -109,15 +86,6 @@ List<List<ContextMenuAction>> libraryTrackMenuGroups(
           kind: MenuKind.playNext,
           onSelected: () => enqueue(playNext: true),
         ),
-      if (showPlayer)
-        ContextMenuAction(
-          icon: Icons.queue_music,
-          label: l10n.trackAddToQueue,
-          kind: MenuKind.addToQueue,
-          onSelected: () => enqueue(playNext: false),
-        ),
-    ],
-    [
       ContextMenuAction(
         icon: Icons.playlist_add,
         label: l10n.collectionAddToPlaylist,
@@ -131,93 +99,17 @@ List<List<ContextMenuAction>> libraryTrackMenuGroups(
         ),
       ),
     ],
-    desktopLinkTransferActions(context, ref, items, onDone: onDone),
-    [
-      ?deviceTransferAction(
-        context,
-        items,
-        album: playlistName,
-        onDone: onDone,
-      ),
-      if (items.any((item) => networkOfflineOrigin(item) != null))
-        ContextMenuAction(
-          icon: Icons.download_for_offline_outlined,
-          label: l10n.offlineSave,
-          kind: MenuKind.asks,
-          onSelected: () async {
-            onDone?.call();
-            await saveNetworkOffline(root, ref, items);
-          },
-        ),
-      if (networkUploadOffered(
-        ref.read(networkUploadConnectionsProvider).value,
-        items,
-      ))
-        ContextMenuAction(
-          icon: Icons.cloud_upload_outlined,
-          label: l10n.networkUpload,
-          kind: MenuKind.send,
-          hosted: true,
-          onSelected: () async {
-            onDone?.call();
-            await uploadToNetworkStorage(root, ref, items);
-          },
-        ),
-    ],
-    // One song row (rows end a selection; collection headers pass no onDone).
     if (count == 1 && onDone != null)
       [
-        // The service's album, like the song details' Go to album.
         ContextMenuAction(
-          icon: Icons.album_outlined,
-          label: l10n.homeGoToAlbum,
-          kind: MenuKind.album,
-          short: _named(items.single.albumName),
-          value: _named(items.single.albumName) == null
-              ? null
-              : l10n.trackAlbum,
-          onSelected: () {
+          icon: Icons.format_quote_outlined,
+          label: l10n.lyricsShareTitle,
+          kind: MenuKind.shareLyrics,
+          onSelected: () async {
             onDone();
-            navigateToTrackAlbum(root, items.single.toTrack());
+            await _shareLibraryItemLyrics(root, items.single);
           },
         ),
-        if (materialRefreshedLayout(context) &&
-            _named(items.single.artistName) != null)
-          ContextMenuAction(
-            icon: Icons.person_outline_rounded,
-            label: l10n.mornyeGoToArtist,
-            kind: MenuKind.artist,
-            short: items.single.artistName,
-            value: l10n.trackArtist,
-            onSelected: () {
-              onDone();
-              navigateToArtistCredits(
-                root,
-                artistNames: items.single.artistName,
-              );
-            },
-          ),
-        ContextMenuAction(
-          icon: Icons.copy_all_rounded,
-          label: l10n.trackOptionCopyTrackAndArtist,
-          kind: MenuKind.copy,
-          onSelected: () {
-            onDone();
-            copyTrackText(root, trackAndArtistText(items.single.toTrack()));
-          },
-        ),
-        if (trackInfo.isNotEmpty)
-          ContextMenuAction(
-            icon: Icons.article_outlined,
-            label: l10n.trackOptionCopyTrackInfo,
-            kind: MenuKind.copy,
-            onSelected: () {
-              onDone();
-              copyTrackText(root, trackInfo);
-            },
-          ),
-        ?revealMenuAction(context, items.single.filePath, before: onDone),
-        // Share and Favorite, as the reference app's song menu has.
         ContextMenuAction(
           icon: Icons.ios_share,
           label: l10n.trackMetadataShare,
@@ -233,104 +125,104 @@ List<List<ContextMenuAction>> libraryTrackMenuGroups(
             );
           },
         ),
-      ],
-    [
-      if (onOpenDetails != null && count == 1)
         ContextMenuAction(
-          icon: Icons.info_outline,
-          label: l10n.desktopMenuShowDetails,
+          icon: Icons.album_outlined,
+          label: l10n.homeGoToAlbum,
+          kind: MenuKind.album,
+          short: _named(items.single.albumName),
+          value: _named(items.single.albumName) == null
+              ? null
+              : l10n.trackAlbum,
           onSelected: () {
-            onDone?.call();
-            onOpenDetails();
+            onDone();
+            navigateToTrackAlbum(root, items.single.toTrack());
           },
         ),
-      if (redownloadAction != null)
-        ContextMenuAction(
-          icon: Icons.download_outlined,
-          label: l10n.trackRedownload,
-          kind: MenuKind.hostedTool,
-          onSelected: redownloadAction,
-        ),
-      if (flacEligible.isNotEmpty)
-        ContextMenuAction(
-          icon: Icons.download_for_offline_outlined,
-          label: '${l10n.queueFlacAction} (${flacEligible.length})',
-          kind: MenuKind.hostedTool,
-          onSelected: () => queueLocalTracksAsFlac(
-            root,
-            ref,
-            flacEligible,
-            isActive: () => root.mounted,
-            onComplete: () => onDone?.call(),
+        if (onOpenDetails != null)
+          ContextMenuAction(
+            icon: Icons.info_outline,
+            label: l10n.desktopMenuShowDetails,
+            onSelected: () {
+              onDone();
+              onOpenDetails();
+            },
           ),
-        ),
-      // One song has its own editor and lyrics on its details page.
-      if (onReEnrich != null && count > 1) ...[
         ContextMenuAction(
-          icon: Icons.edit_outlined,
-          label: '${l10n.selectionEditDetails} ($count)',
-          kind: MenuKind.editDetails,
-          onSelected: () => onReEnrich(ReEnrichTask.editDetails),
-        ),
-        ContextMenuAction(
-          icon: Icons.lyrics_outlined,
-          label: '${l10n.selectionFindLyrics} ($count)',
-          kind: MenuKind.findLyrics,
-          onSelected: () => onReEnrich(ReEnrichTask.findLyrics),
+          icon: Icons.image_outlined,
+          label: l10n.coverViewerOpen,
+          onSelected: () async {
+            onDone();
+            final song = items.single;
+            await openCoverViewer(
+              root,
+              cover: _coverOf(song),
+              songFile: song.filePath,
+              title: song.trackName,
+              artist: song.artistName,
+            );
+          },
         ),
       ],
-      if (onReEnrich != null)
-        ContextMenuAction(
-          icon: Icons.auto_fix_high_outlined,
-          label: count == 1
-              ? l10n.trackReEnrich
-              : '${l10n.trackReEnrich} ($count)',
-          kind: MenuKind.findDetails,
-          onSelected: () => onReEnrich(ReEnrichTask.reEnrich),
-        ),
-      if (onConvert != null)
-        ContextMenuAction(
-          icon: Icons.swap_horiz,
-          label: l10n.selectionConvertCount(count),
-          kind: MenuKind.convert,
-          onSelected: onConvert,
-        ),
-      if (count > 1 && hiResCheckableItems(items).isNotEmpty)
-        ContextMenuAction(
-          icon: Icons.verified_outlined,
-          label: l10n.hiResBatchAction,
-          kind: MenuKind.roomyTool,
-          onSelected: () =>
-              showHiResBatchCheckSheet(root, items, onLeave: onDone),
-        ),
-    ],
-    if (count == 1 && onDone != null)
-      [_favoriteAction(context, ref, items.single, onDone: onDone)],
     [
-      if (items.every((item) => item.historyItem?.originFilePath != null))
-        ContextMenuAction(
-          icon: Icons.cloud_off_outlined,
-          label: l10n.offlineDeleteServer,
-          destructive: true,
-          kind: MenuKind.asks,
-          onSelected: () => _endingWith(
-            root,
-            () => deleteOfflineServerCopies(root, ref, items),
-            onDone,
-          ),
-        ),
       if (onDelete != null)
         ContextMenuAction(
           icon: Icons.delete_outline,
-          label: items.every((item) => item.historyItem?.originFilePath != null)
-              ? l10n.offlineRemove
-              : l10n.selectionDeleteTracksCount(count),
+          label: l10n.selectionDeleteTracksCount(count),
           destructive: true,
           kind: MenuKind.asks,
           onSelected: onDelete,
         ),
     ],
   ];
+}
+
+Future<void> _shareLibraryItemLyrics(
+  BuildContext context,
+  UnifiedLibraryItem item,
+) async {
+  final cover = _coverOf(item);
+  final mediaItem = MediaItem(
+    id: item.filePath.isNotEmpty ? item.filePath : item.id,
+    title: item.trackName,
+    artist: item.artistName,
+    album: item.albumName,
+    artUri: cover != null && cover.isNotEmpty ? Uri.tryParse(cover) : null,
+    extras: {'path': item.filePath},
+  );
+  final controller = PlayerMetadataController();
+  try {
+    await controller.load(mediaItem, inspectUnresolvedContentUri: true);
+    if (controller.loading) {
+      final done = Completer<void>();
+      void listener() {
+        if (!controller.loading && !done.isCompleted) {
+          controller.removeListener(listener);
+          done.complete();
+        }
+      }
+
+      controller.addListener(listener);
+      await done.future.timeout(
+        const Duration(seconds: 4),
+        onTimeout: () => controller.removeListener(listener),
+      );
+    }
+    if (!context.mounted) return;
+    if (controller.lyrics.isEmpty) {
+      showAppSnackBar(
+        context,
+        content: Text(context.l10n.nowPlayingNoLyrics),
+      );
+      return;
+    }
+    await openLyricsShare(
+      context,
+      mediaItem: mediaItem,
+      lyrics: controller.lyrics,
+    );
+  } finally {
+    controller.dispose();
+  }
 }
 
 /// Runs [action] and then [onDone], which ends the selection. A menu the

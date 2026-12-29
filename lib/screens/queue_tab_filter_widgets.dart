@@ -709,23 +709,7 @@ extension _QueueTabFilterWidgets on _QueueTabState {
             (filterMode == 'albums' || filterMode == 'singles'))
           SliverToBoxAdapter(child: _buildAlbumsModeToggle(context)),
 
-        // Rewind lives with the listening history it replays. Material folds
-        // it away while songs are picked instead of dropping it in a frame.
-        if (rootLibrary &&
-            filterMode == 'all' &&
-            _searchQuery.isEmpty &&
-            !context.isMornye &&
-            (!_isSelectionMode || materialRefreshedLayout(context)) &&
-            listeningStatisticsEnabled)
-          SliverToBoxAdapter(
-            child: FoldAway(
-              // A computer keeps it, so the rows stay under the pointer.
-              shown: toolsUp || isDesktopPlatform,
-              child: ListeningRewindBanner(
-                margin: EdgeInsets.fromLTRB(edge, 8, edge, 4),
-              ),
-            ),
-          ),
+        // Recap/Rewind banner removed for Pixel Player.
 
         // The rows over the list fade in with it.
         if (!covers)
@@ -1553,139 +1537,82 @@ extension _QueueTabFilterWidgets on _QueueTabState {
         ),
         ?completenessLabel,
       ].join('. '),
-      child: DesktopContextMenuRegion(
-        touch: true,
-        onContextMenu: (position) async {
-          final gap = await readLibraryAlbumGap(ref, (
-            key: albumKey,
-            name: albumName,
-            artist: artistName,
-          ));
-          if (!context.mounted) return;
-          await showContextMenu(
-            context,
-            position: position,
-            subject: MenuSubject(
-              title: albumName,
-              subtitle: artistName,
-              note: context.l10n.tracksCount(trackCount),
-              art: pictures.firstOrNull,
-              songFile: pin?.coverFile,
-              icon: Icons.album,
-            ),
-            groups: [
-              [
-                ContextMenuAction(
-                  icon: Icons.open_in_new,
-                  label: context.l10n.desktopMenuOpen,
-                  onSelected: onTap,
-                ),
-                if (onPlay != null)
-                  ContextMenuAction(
-                    icon: Icons.play_arrow_rounded,
-                    label: context.l10n.tooltipPlay,
-                    kind: MenuKind.play,
-                    onSelected: onPlay,
-                  ),
-                if (pin != null) homePinMenuAction(context, ref, pin),
-              ],
-              albumGapMenuActions(context, ref, gap),
-            ],
-          );
-        },
-        child: TvTapTarget(
-          // A cell of the pile takes the tap in its own ink.
-          onTap: _coverLibrary(context) ? null : onTap,
-          child: _coverLibrary(context)
-              ? _albumCoverCell(
-                  context,
-                  index: index,
-                  albumName: albumName,
-                  artistName: artistName,
-                  pictures: pictures,
-                  // A grid sample need not be the album's first song.
-                  embeddedFile: trackCount == 1 ? embeddedFile : null,
-                  coverUrl: coverUrl,
-                  completeness: completeness,
-                  cover: coverWidget ?? _albumPlaceholder(colorScheme),
-                  onTap: onTap,
-                  onPlay: onPlay,
-                )
-              : Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
+      child: TvTapTarget(
+        // A cell of the pile takes the tap in its own ink.
+        onTap: _coverLibrary(context) ? null : onTap,
+        child: _coverLibrary(context)
+            ? _albumCoverCell(
+                context,
+                index: index,
+                albumName: albumName,
+                artistName: artistName,
+                pictures: pictures,
+                // A grid sample need not be the album's first song.
+                embeddedFile: trackCount == 1 ? embeddedFile : null,
+                coverUrl: coverUrl,
+                completeness: completeness,
+                cover: coverWidget ?? _albumPlaceholder(colorScheme),
+                onTap: onTap,
+                onPlay: onPlay,
+              )
+            : ClipRRect(
+                borderRadius: BorderRadius.circular(14),
+                child: Stack(
+                  fit: StackFit.expand,
                   children: [
-                    Expanded(
-                      child: Stack(
+                    coverWidget ?? _albumPlaceholder(colorScheme),
+                    Positioned.fill(
+                      child: DecoratedBox(
+                        decoration: BoxDecoration(
+                          gradient: LinearGradient(
+                            begin: Alignment.topCenter,
+                            end: Alignment.bottomCenter,
+                            stops: const [0.45, 1.0],
+                            colors: [
+                              Colors.transparent,
+                              Colors.black.withValues(alpha: 0.78),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
+                    Positioned(
+                      left: 10,
+                      right: 10,
+                      bottom: 10,
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        mainAxisSize: MainAxisSize.min,
                         children: [
-                          ClipRRect(
-                            borderRadius: BorderRadius.circular(12),
-                            child:
-                                coverWidget ?? _albumPlaceholder(colorScheme),
+                          Text(
+                            albumName,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: Theme.of(context).textTheme.bodyMedium
+                                ?.copyWith(
+                                  fontWeight: FontWeight.w700,
+                                  color: Colors.white,
+                                ),
                           ),
-                          PositionedDirectional(
-                            end: 8,
-                            bottom: 8,
-                            child: Tooltip(
-                              message:
-                                  completenessLabel ??
-                                  context.l10n.tracksCount(trackCount),
-                              child: Container(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 8,
-                                  vertical: 4,
+                          Text(
+                            artistName,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: Theme.of(context).textTheme.bodySmall
+                                ?.copyWith(
+                                  color: Colors.white.withValues(alpha: 0.8),
                                 ),
-                                decoration: BoxDecoration(
-                                  color: colorScheme.surfaceContainerHighest,
-                                  borderRadius: BorderRadius.circular(12),
-                                ),
-                                child: Row(
-                                  mainAxisSize: MainAxisSize.min,
-                                  children: [
-                                    AppIcon(
-                                      badgeIcon,
-                                      size: 12,
-                                      color: colorScheme.onSurfaceVariant,
-                                    ),
-                                    const SizedBox(width: 4),
-                                    Text(
-                                      completeness?.badge ?? '$trackCount',
-                                      style: TextStyle(
-                                        color: colorScheme.onSurfaceVariant,
-                                        fontSize: 12,
-                                        fontWeight: FontWeight.bold,
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                            ),
-                          ),
-                          DesktopHoverPlayButton(
-                            tooltip: context.l10n.tooltipPlay,
-                            onPlay: onPlay,
                           ),
                         ],
                       ),
                     ),
-                    const SizedBox(height: 8),
-                    Text(
-                      albumName,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                    ClickableArtistName(
-                      artistName: artistName,
-                      coverUrl: coverUrl,
-                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                        color: colorScheme.onSurfaceVariant,
-                      ),
+                    DesktopHoverPlayButton(
+                      tooltip: context.l10n.tooltipPlay,
+                      onPlay: onPlay,
                     ),
                   ],
                 ),
-        ),
+              ),
       ),
     );
   }

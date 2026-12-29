@@ -33,6 +33,7 @@ import 'package:mornye/widgets/song_share_sheet.dart';
 import 'package:mornye/widgets/app_icon.dart';
 import 'package:mornye/widgets/app_icon_button.dart';
 import 'package:mornye/widgets/app_snack_bar.dart';
+import 'package:mornye/widgets/cover_viewer.dart';
 import 'package:mornye/theme/app_tokens.dart';
 import 'package:mornye/widgets/player_artwork.dart';
 import 'package:mornye/widgets/settings_group.dart';
@@ -287,71 +288,6 @@ List<List<ContextMenuAction>> trackOptionMenuGroups(
 
   return [
     [
-      if (qualityVariantAction == QualityVariantMenuAction.playLocal)
-        ContextMenuAction(
-          icon: Icons.play_arrow_rounded,
-          label: l10n.trackMetadataPlay,
-          kind: MenuKind.play,
-          onSelected: () async {
-            final played = await playLocalIfAvailable(root, ref, track);
-            if (!played && root.mounted) {
-              notify(root.l10n.snackbarFileNotFound);
-            }
-          },
-        ),
-      ContextMenuAction(
-        icon: downloaded ? Icons.check_rounded : Icons.download_outlined,
-        label: l10n.dialogDownload,
-        kind: MenuKind.download,
-        short: downloaded
-            ? l10n.trackDownloaded
-            : underWay == null
-            ? null
-            : '${(underWay * 100).round()}%',
-        progress: underWay,
-        stays: downloadStays,
-        hosted: !downloadStays,
-        onSelected: underWay != null
-            ? null
-            : () async {
-                onAction?.call(SuggestionAction.downloaded);
-                await downloadSingleTrack(
-                  root,
-                  ref,
-                  track,
-                  announce: !downloadStays,
-                );
-              },
-      ),
-      if (qualityVariantAction ==
-          QualityVariantMenuAction.downloadAnotherQuality)
-        ContextMenuAction(
-          icon: Icons.high_quality_outlined,
-          label: l10n.trackOptionDownloadQualityVariant,
-          hosted: true,
-          onSelected: () async {
-            onAction?.call(SuggestionAction.downloaded);
-            await downloadSingleTrack(
-              root,
-              ref,
-              track,
-              forceQualityPicker: true,
-            );
-          },
-        ),
-      // A phone host downloads nothing for other phones.
-      if (linkClient != null &&
-          linkClient.server.supports(LinkHostFeatures.downloads))
-        ContextMenuAction(
-          icon: Icons.computer,
-          label: l10n.linkDownloadOnDesktop(linkDesktopName(linkClient)),
-          onSelected: () {
-            onAction?.call(SuggestionAction.downloaded);
-            linkDownloadTracksOnDesktop(root, ref, [track]);
-          },
-        ),
-    ],
-    [
       ContextMenuAction(
         icon: isLoved ? Icons.favorite : Icons.favorite_border,
         label: isLoved
@@ -361,18 +297,6 @@ List<List<ContextMenuAction>> trackOptionMenuGroups(
         checked: phone && isLoved,
         stays: true,
         onSelected: () => toggle(wishlist: false),
-      ),
-      ContextMenuAction(
-        icon: isInWishlist
-            ? Icons.playlist_add_check_circle
-            : Icons.add_circle_outline,
-        label: isInWishlist
-            ? l10n.trackOptionRemoveFromWishlist
-            : l10n.trackOptionAddToWishlist,
-        kind: MenuKind.wishlist,
-        checked: phone && isInWishlist,
-        stays: true,
-        onSelected: () => toggle(wishlist: true),
       ),
       ContextMenuAction(
         icon: Icons.playlist_add,
@@ -386,6 +310,14 @@ List<List<ContextMenuAction>> trackOptionMenuGroups(
     ],
     [
       ContextMenuAction(
+        icon: Icons.ios_share,
+        label: l10n.trackMetadataShare,
+        kind: MenuKind.share,
+        hosted: true,
+        onSelected: () =>
+            showSongShare(root, title: track.name, artist: track.artistName),
+      ),
+      ContextMenuAction(
         icon: Icons.album_outlined,
         label: l10n.homeGoToAlbum,
         kind: MenuKind.album,
@@ -397,71 +329,16 @@ List<List<ContextMenuAction>> trackOptionMenuGroups(
           navigateToTrackAlbum(root, track);
         },
       ),
-      if (phone && artist.isNotEmpty)
-        ContextMenuAction(
-          icon: Icons.person_outline_rounded,
-          label: l10n.mornyeGoToArtist,
-          kind: MenuKind.artist,
-          short: artist,
-          value: l10n.trackArtist,
-          onSelected: () {
-            onAction?.call(SuggestionAction.opened);
-            navigateToArtistCredits(
-              root,
-              artistNames: track.artistName,
-              artistIds: track.artistId,
-              extensionId: track.source,
-            );
-          },
-        ),
-    ],
-    [
-      if (phone)
-        ContextMenuAction(
-          icon: Icons.ios_share,
-          label: l10n.trackMetadataShare,
-          kind: MenuKind.share,
-          hosted: true,
-          onSelected: () =>
-              showSongShare(root, title: track.name, artist: track.artistName),
-        ),
       ContextMenuAction(
-        icon: Icons.content_copy_rounded,
-        label: l10n.trackOptionCopyTrackName,
-        kind: MenuKind.copy,
-        onSelected: () => copy(track.name),
-      ),
-      ContextMenuAction(
-        icon: Icons.person_outline_rounded,
-        label: l10n.trackOptionCopyArtist,
-        kind: MenuKind.copy,
-        onSelected: () => copy(track.artistName),
-      ),
-      if (phone && album.isNotEmpty)
-        ContextMenuAction(
-          icon: Icons.album_outlined,
-          label: l10n.trackOptionCopyAlbum,
-          kind: MenuKind.copy,
-          onSelected: () => copy(album),
+        icon: Icons.image_outlined,
+        label: l10n.coverViewerOpen,
+        onSelected: () => openCoverViewer(
+          root,
+          cover: track.coverUrl,
+          title: track.name,
+          artist: track.artistName,
         ),
-      ContextMenuAction(
-        icon: Icons.copy_all_rounded,
-        label: l10n.trackOptionCopyTrackAndArtist,
-        kind: MenuKind.copy,
-        onSelected: () => copy(trackAndArtistText(track)),
       ),
-      if (link != null)
-        ContextMenuAction(
-          icon: Icons.link,
-          label: l10n.shareSheetCopyLink,
-          kind: MenuKind.copy,
-          onSelected: () {
-            Clipboard.setData(ClipboardData(text: link.webUrl));
-            if (root.mounted) {
-              notify(root.l10n.trackCopiedToClipboard);
-            }
-          },
-        ),
     ],
   ];
 }
