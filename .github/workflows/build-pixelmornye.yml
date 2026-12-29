@@ -5,6 +5,9 @@ on:
   push:
     branches: [ main ]
 
+permissions:
+  contents: write
+
 jobs:
   build-android-arm64:
     runs-on: ubuntu-latest
@@ -75,3 +78,22 @@ jobs:
             build/app/outputs/flutter-apk/*.apk
             dist/*.apk
           if-no-files-found: error
+
+      - name: Publicar APK en GitHub Releases (latest)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          APK_SRC=$(ls build/app/outputs/flutter-apk/*arm64*.apk build/app/outputs/flutter-apk/app-release.apk dist/*.apk 2>/dev/null | head -n 1)
+          if [ -z "$APK_SRC" ]; then
+            echo "No se encontró el APK compilado"
+            exit 1
+          fi
+          cp "$APK_SRC" PixelPlayer-arm64.apk
+          COMMIT_MSG=$(git log -1 --pretty=%s)
+          NOTES="Build automático del commit \`${GITHUB_SHA::7}\` (${COMMIT_MSG})."
+          if gh release view latest >/dev/null 2>&1; then
+            gh release edit latest --title "Pixel Player (Último build)" --notes "$NOTES" --target "$GITHUB_SHA"
+            gh release upload latest PixelPlayer-arm64.apk --clobber
+          else
+            gh release create latest PixelPlayer-arm64.apk --title "Pixel Player (Último build)" --notes "$NOTES" --target "$GITHUB_SHA"
+          fi
