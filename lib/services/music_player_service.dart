@@ -3707,14 +3707,29 @@ class MusicPlayerHandler extends BaseAudioHandler
     _switchingGeneration = generation;
     var openingSource = false;
     try {
-      // Set before play() so the track never starts at the wrong loudness;
-      // always set (1.0 when disabled/untagged) so a previous track's
-      // attenuation can't leak into the next one.
-      var normalizationVolume = await _volumeFor(
+      // Fast track switching: cap ReplayGain tag read at 120ms so slow SAF /
+      // storage reads never stall playback start; if it finishes later, apply
+      // the computed volume smoothly.
+      final volumeFuture = _volumeFor(
         media,
         resolved,
         cacheKey: audio.isContentUri ? audio.source : null,
         displayName: playbackLease?.displayName,
+      );
+      var normalizationVolume = await volumeFuture.timeout(
+        const Duration(milliseconds: 120),
+        onTimeout: () {
+          unawaited(
+            volumeFuture.then((lateVolume) {
+              if (_isCurrentPlayRequest(generation, media) &&
+                  (lateVolume - _normalizationVolume).abs() > 0.005) {
+                _normalizationVolume = lateVolume;
+                unawaited(_player.setVolume(lateVolume));
+              }
+            }, onError: (_) {}),
+          );
+          return 1.0;
+        },
       );
       if (!_isCurrentPlayRequest(generation, media)) return;
       await _player.configureOutput();
@@ -3732,10 +3747,9 @@ class MusicPlayerHandler extends BaseAudioHandler
         return;
       }
       if (!startPaused) {
-        await _claimHardwareMediaButtons();
-        if (!_isCurrentPlayRequest(generation, media)) return;
+        // Don't block track start waiting for hardware button registration.
+        unawaited(_claimHardwareMediaButtons());
       }
-      await _player.stop();
       _sourceReady = false;
       if (!_isCurrentPlayRequest(generation, media)) return;
       await _player.setVolume(normalizationVolume);

@@ -313,10 +313,13 @@ class _CollectionHeroState extends State<CollectionHero>
       );
     }
     if (form == CollectionForm.over) {
-      final side = CollectionHero.sideFor(context, widget.kind, width);
+      final isCover = widget.kind == HeroPictureKind.cover;
+      final side = isCover
+          ? width
+          : CollectionHero.sideFor(context, widget.kind, width);
       return HeroMetrics(
         side: side,
-        left: (width - side) / 2,
+        left: isCover ? 0 : (width - side) / 2,
         textStart: HeroMetrics.margin,
         textWidth: width - HeroMetrics.margin * 2,
         statusBar: statusBar,
@@ -324,7 +327,7 @@ class _CollectionHeroState extends State<CollectionHero>
         backSlot: backSlot,
         pictureTop: switch (widget.kind) {
           HeroPictureKind.portrait => 6,
-          HeroPictureKind.cover => side < width - 1 ? statusBar + 4 : 0,
+          HeroPictureKind.cover => 0,
           // Its pieces keep clear of the clock.
           HeroPictureKind.collage => side < width - 1 ? statusBar : 0,
         },
@@ -440,7 +443,35 @@ class _CollectionHeroState extends State<CollectionHero>
             HeroPlace.details,
             RepaintBoundary(
               child: Builder(
-                builder: (context) => widget.picture(context, side),
+                builder: (context) {
+                  final pic = widget.picture(context, side);
+                  if (form != CollectionForm.over ||
+                      widget.kind != HeroPictureKind.cover) {
+                    return pic;
+                  }
+                  return Stack(
+                    fit: StackFit.expand,
+                    children: [
+                      pic,
+                      IgnorePointer(
+                        child: DecoratedBox(
+                          decoration: BoxDecoration(
+                            gradient: LinearGradient(
+                              begin: Alignment.topCenter,
+                              end: Alignment.bottomCenter,
+                              stops: const [0.35, 0.78, 1.0],
+                              colors: [
+                                Colors.transparent,
+                                scheme.surface.withValues(alpha: 0.72),
+                                scheme.surface,
+                              ],
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
+                  );
+                },
               ),
             ),
           ),
@@ -448,7 +479,21 @@ class _CollectionHeroState extends State<CollectionHero>
               placeholder ??
               Semantics(
                 header: true,
-                child: words(title.style, title.lines, widget.title),
+                child: form == CollectionForm.over &&
+                        widget.kind == HeroPictureKind.cover
+                    ? SizedBox(
+                        width: metrics.textWidth,
+                        child: Text(
+                          widget.title,
+                          maxLines: title.lines,
+                          overflow: TextOverflow.ellipsis,
+                          textAlign: TextAlign.center,
+                          style: title.style.copyWith(
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
+                      )
+                    : words(title.style, title.lines, widget.title),
               ),
           if (barTitle != null)
             HeroSlot.barTitle: Text(
@@ -502,6 +547,59 @@ class _CollectionHeroState extends State<CollectionHero>
 
   Widget _details(ThemeData theme) {
     final subtitle = widget.subtitle;
+    final scheme = theme.colorScheme;
+    final portrait = widget.portrait;
+    final isCoverHero = widget.kind == HeroPictureKind.cover;
+    if (isCoverHero) {
+      return SizedBox(
+        width: double.infinity,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.center,
+          mainAxisSize: MainAxisSize.min,
+          spacing: 8,
+          children: [
+            if (subtitle != null)
+              Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 14,
+                  vertical: 6,
+                ),
+                decoration: BoxDecoration(
+                  color: scheme.secondaryContainer.withValues(alpha: 0.65),
+                  borderRadius: BorderRadius.circular(999),
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    if (portrait != null) ...[
+                      portrait,
+                      const SizedBox(width: 6),
+                    ],
+                    Flexible(
+                      child: DefaultTextStyle.merge(
+                        style: theme.textTheme.bodyMedium?.copyWith(
+                          color: scheme.onSecondaryContainer,
+                          fontWeight: FontWeight.w600,
+                        ),
+                        child: subtitle,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            if (widget.meta != null)
+              DefaultTextStyle.merge(
+                textAlign: TextAlign.center,
+                style: theme.textTheme.bodySmall?.copyWith(
+                  color: scheme.onSurfaceVariant,
+                  fontWeight: FontWeight.w500,
+                ),
+                child: widget.meta!,
+              ),
+          ],
+        ),
+      );
+    }
     final lines = Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       mainAxisSize: MainAxisSize.min,
@@ -518,7 +616,6 @@ class _CollectionHeroState extends State<CollectionHero>
         ?widget.meta,
       ],
     );
-    final portrait = widget.portrait;
     if (portrait == null) return lines;
     return Row(
       mainAxisSize: MainAxisSize.min,
