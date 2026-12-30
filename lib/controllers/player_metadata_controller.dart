@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:audio_service/audio_service.dart';
 import 'package:flutter/foundation.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:mornye/services/lyrics_sidecar.dart';
 import 'package:mornye/services/lyrics_translation.dart';
 import 'package:mornye/services/media_kind.dart';
@@ -549,6 +550,10 @@ class PlayerMetadataController extends ChangeNotifier {
   /// holds no lyrics, or it cannot be read.
   Future<String?> _readLrcFile(String source) async {
     try {
+      final prefs = await SharedPreferences.getInstance();
+      if (prefs.getBool('pixel_player_read_local_lrc') == false) {
+        return null;
+      }
       final raw = await _lrcFile.read(source);
       return raw != null && hasUsableLyricsContent(raw) ? raw : null;
     } catch (error) {

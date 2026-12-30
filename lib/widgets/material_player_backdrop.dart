@@ -43,6 +43,7 @@ class MaterialPlayerBackdrop extends StatelessWidget {
     this.fadeStart = mediumFadeStart,
     this.wholeCover = false,
     this.movingBackground = false,
+    this.solidBackground = false,
     this.playsMotionArtwork = false,
     this.videoUrl,
     this.resolvingVideo = false,
@@ -81,6 +82,9 @@ class MaterialPlayerBackdrop extends StatelessWidget {
   /// the still blur.
   final bool movingBackground;
 
+  /// Solid themed background derived from the song's palette (Pixel Player style).
+  final bool solidBackground;
+
   /// Plays [videoUrl] in place of the sharp cover, which shows until the
   /// video is ready. The phone player sets it; desktop keeps a still cover.
   final bool playsMotionArtwork;
@@ -102,7 +106,23 @@ class MaterialPlayerBackdrop extends StatelessWidget {
   Widget build(BuildContext context) {
     final size = MediaQuery.sizeOf(context);
     final artUri = mediaItem.artUri?.toString();
-    final background = movingBackground
+    final background = solidBackground
+        ? DecoratedBox(
+            decoration: BoxDecoration(
+              gradient: LinearGradient(
+                begin: Alignment.topCenter,
+                end: Alignment.bottomCenter,
+                colors: [
+                  Color.alphaBlend(
+                    colorScheme.primaryContainer.withValues(alpha: 0.28),
+                    colorScheme.surface,
+                  ),
+                  colorScheme.surface,
+                ],
+              ),
+            ),
+          )
+        : movingBackground
         ? MaterialMovingBackdrop(
             artUri: artUri,
             surface: colorScheme.surface,

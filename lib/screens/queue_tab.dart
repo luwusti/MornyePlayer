@@ -370,7 +370,6 @@ class _QueueTabState extends ConsumerState<QueueTab> {
     'all',
     'albums',
     'artists',
-    'genres',
     'playlists',
     'folders',
   ];
@@ -1676,7 +1675,6 @@ class _QueueTabState extends ConsumerState<QueueTab> {
             // Artist totals need a full scan; the tab shows none rather than
             // a guess.
             (context.l10n.searchArtists, null),
-            (context.l10n.libraryGenres, null),
             (
               context.l10n.searchPlaylists,
               count(collectionCount + folderCount),

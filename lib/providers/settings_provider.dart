@@ -59,6 +59,50 @@ final initialSettingsProvider = Provider<AppSettings>(
 /// lost, null when it gave no answer. MainShell consumes this once.
 final initialSafValidationProvider = Provider<Future<bool?>?>((ref) => null);
 
+const _playerSolidBgPrefKey = 'pixel_player_solid_background';
+const _readLocalLrcPrefKey = 'pixel_player_read_local_lrc';
+
+class _PersistedBoolNotifier extends Notifier<bool> {
+  _PersistedBoolNotifier(this._key, this._defaultValue);
+
+  final String _key;
+  final bool _defaultValue;
+
+  @override
+  bool build() {
+    unawaited(_load());
+    return _defaultValue;
+  }
+
+  Future<void> _load() async {
+    final prefs = await SharedPreferences.getInstance();
+    final saved = prefs.getBool(_key);
+    if (saved != null && saved != state) {
+      state = saved;
+    }
+  }
+
+  Future<void> setValue(bool value) async {
+    state = value;
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setBool(_key, value);
+  }
+}
+
+/// Whether the full player uses a solid themed background (Pixel Player style)
+/// instead of a blurred or moving artwork backdrop.
+final playerSolidBackgroundProvider =
+    NotifierProvider<_PersistedBoolNotifier, bool>(
+      () => _PersistedBoolNotifier(_playerSolidBgPrefKey, false),
+    );
+
+/// Whether the player reads `.lrc` sidecar files located in the same folder as
+/// the playing audio file.
+final readLocalLrcSidecarsProvider =
+    NotifierProvider<_PersistedBoolNotifier, bool>(
+      () => _PersistedBoolNotifier(_readLocalLrcPrefKey, true),
+    );
+
 bool hasPersistedAppSettings(SharedPreferences prefs) {
   final rawSettings = prefs.getString(_settingsKey);
   return rawSettings != null && rawSettings.isNotEmpty;

@@ -990,24 +990,38 @@ class _NowPlayingScreenState extends ConsumerState<NowPlayingScreen> {
           centerTitle: !materialLyricsView,
           // The title says it is one; the sleep timer's pill is a button.
           excludeHeaderSemantics: !mornye,
+          leadingWidth: mornye && !widget.embedded ? null : 64,
           leading: mornye && !widget.embedded
               ? null
-              : AppIconButton(
-                  key: const ValueKey('now-playing-minimize'),
-                  tooltip: materialLyricsView
-                      ? context.l10n.nowPlayingTabPlayer
-                      : _minimizeTooltip(context),
-                  color: overCover || mornye ? Colors.white : null,
-                  icon: const AppIcon(Icons.keyboard_arrow_down),
-                  onPressed: materialLyricsView
-                      ? _toggleMaterialLyrics
-                      : _minimize,
+              : Padding(
+                  padding: const EdgeInsetsDirectional.only(start: 16),
+                  child: Center(
+                    child: SizedBox.square(
+                      dimension: 38,
+                      child: AppIconButton.filledTonal(
+                        key: const ValueKey('now-playing-minimize'),
+                        tooltip: materialLyricsView
+                            ? context.l10n.nowPlayingTabPlayer
+                            : _minimizeTooltip(context),
+                        padding: EdgeInsets.zero,
+                        iconSize: 22,
+                        style: IconButton.styleFrom(
+                          backgroundColor: colorScheme.secondaryContainer,
+                          foregroundColor: colorScheme.onSecondaryContainer,
+                          minimumSize: const Size.square(38),
+                          shape: const CircleBorder(),
+                        ),
+                        icon: const AppIcon(Icons.keyboard_arrow_down),
+                        onPressed: materialLyricsView
+                            ? _toggleMaterialLyrics
+                            : _minimize,
+                      ),
+                    ),
+                  ),
                 ),
           actions: mornye || materialLyricsView
               ? null
               : [
-                  // A phone reaches the paired computer from its output
-                  // button and its queue with a swipe up or from More.
                   if (!materialPhone) ...[
                     LinkDevicesButton(color: overCover ? Colors.white : null),
                     AppIconButton(
@@ -1017,19 +1031,34 @@ class _NowPlayingScreenState extends ConsumerState<NowPlayingScreen> {
                       onPressed: () => _showQueueSheet(context, colorScheme),
                     ),
                   ],
-                  Builder(
-                    builder: (button) => AppIconButton(
-                      color: overCover ? Colors.white : null,
-                      tooltip: MaterialLocalizations.of(
-                        context,
-                      ).moreButtonTooltip,
-                      icon: const AppIcon(Icons.more_vert),
-                      onPressed: () => _showMoreActions(
-                        context: context,
-                        mediaItem: mediaItem,
-                        source: source,
-                        colorScheme: colorScheme,
-                        at: contextMenuPositionBelow(button),
+                  Padding(
+                    padding: const EdgeInsetsDirectional.only(end: 16),
+                    child: Center(
+                      child: SizedBox.square(
+                        dimension: 38,
+                        child: Builder(
+                          builder: (button) => AppIconButton.filledTonal(
+                            padding: EdgeInsets.zero,
+                            iconSize: 20,
+                            style: IconButton.styleFrom(
+                              backgroundColor: colorScheme.secondaryContainer,
+                              foregroundColor: colorScheme.onSecondaryContainer,
+                              minimumSize: const Size.square(38),
+                              shape: const CircleBorder(),
+                            ),
+                            tooltip: MaterialLocalizations.of(
+                              context,
+                            ).moreButtonTooltip,
+                            icon: const AppIcon(Icons.more_vert),
+                            onPressed: () => _showMoreActions(
+                              context: context,
+                              mediaItem: mediaItem,
+                              source: source,
+                              colorScheme: colorScheme,
+                              at: contextMenuPositionBelow(button),
+                            ),
+                          ),
+                        ),
                       ),
                     ),
                   ),
@@ -1306,57 +1335,12 @@ class _NowPlayingScreenState extends ConsumerState<NowPlayingScreen> {
                                           onPressed: _toggleMaterialLyrics,
                                         ),
                                       ] else ...[
-                                        UpNextPart(
-                                          role: UpNextPartRole.modes,
-                                          child: PlayerPlaybackModeToolbar(
-                                            colorScheme: footerScheme.copyWith(
-                                              surfaceContainerHigh:
-                                                  Colors.transparent,
-                                            ),
-                                            width: segment,
-                                          ),
-                                        ),
-                                        const SizedBox(width: 6),
-                                        Consumer(
-                                          builder: (context, loveRef, _) {
-                                            final loved = watchPlayerItemLoved(
-                                              loveRef,
-                                              mediaItem,
-                                            );
-                                            return ExpressiveIconButton(
-                                              key: const ValueKey(
-                                                'material-favorite-toggle',
-                                              ),
-                                              tooltip: loved
-                                                  ? context
-                                                        .l10n
-                                                        .trackOptionRemoveFromLoved
-                                                  : context
-                                                        .l10n
-                                                        .trackOptionAddToLoved,
-                                              selected: loved,
-                                              width: segment,
-                                              foregroundColor: loved
-                                                  ? colorScheme.error
-                                                  : colorScheme
-                                                        .onSurfaceVariant,
-                                              backgroundColor: loved
-                                                  ? colorScheme.errorContainer
-                                                        .withValues(alpha: 0.45)
-                                                  : Colors.transparent,
-                                              icon: AppIcon(
-                                                loved
-                                                    ? Icons.favorite
-                                                    : Icons.favorite_border,
-                                              ),
-                                              onPressed: () =>
-                                                  togglePlayerItemLoved(
-                                                    context,
-                                                    loveRef,
-                                                    mediaItem,
-                                                  ),
-                                            );
-                                          },
+                                        _buildSegmentedFooterPill(
+                                          context: context,
+                                          mediaItem: mediaItem,
+                                          colorScheme: colorScheme,
+                                          footerScheme: footerScheme,
+                                          segmentWidth: segment,
                                         ),
                                       ],
                                     ],
@@ -1366,69 +1350,7 @@ class _NowPlayingScreenState extends ConsumerState<NowPlayingScreen> {
                             },
                           ),
                         ),
-                      // Landscape has no row to spare; the toolbar's devices
-                      // button shows the device there. Short phones' lyrics
-                      // keep the room an empty row would take.
-                      if (!_twoPane) ...[
-                        if (materialPhone && !reservesPlayingOnRow) ...[
-                          // Only while the sound goes elsewhere: nothing
-                          // waits empty under the footer.
-                          _PlayingOnRoom(
-                            child: LinkPlayingOnLabel(
-                              height: _playingOnRowHeight,
-                              idle: Padding(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 12,
-                                ),
-                                child: PlaybackRouteLabel(
-                                  color: playingOnColor,
-                                  style: playingOnStyle,
-                                  height: _playingOnRowHeight,
-                                ),
-                              ),
-                            ),
-                          ),
-                          const SizedBox(height: 8),
-                        ] else if (!reservesPlayingOnRow) ...[
-                          LinkPlayingOnLabel(
-                            color: mornye ? Colors.white : null,
-                          ),
-                          const SizedBox(height: 8),
-                        ] else
-                          SizedBox(
-                            key: const ValueKey('link-playing-on-row'),
-                            height: _playingOnRowHeight,
-                            child: Center(
-                              child: LinkPlayingOnLabel(
-                                color: mornye ? Colors.white : null,
-                                height: _playingOnRowHeight,
-                                // Where the music plays and where it comes
-                                // from read from one place: a receiver or
-                                // a wireless speaker first, then the source.
-                                idle: Padding(
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: 12,
-                                  ),
-                                  child: PlaybackRouteLabel(
-                                    color: playingOnColor,
-                                    style: playingOnStyle,
-                                    glyphSize: mornye ? 13 : 16,
-                                    // A phone names the source in its Audio
-                                    // info sheet instead.
-                                    idle: materialPhone
-                                        ? null
-                                        : PlaybackSourceLabel(
-                                            item: mediaItem,
-                                            color: playingOnColor,
-                                            style: playingOnStyle,
-                                            padding: EdgeInsets.zero,
-                                          ),
-                                  ),
-                                ),
-                              ),
-                            ),
-                          ),
-                      ],
+                      const SizedBox(height: 8),
                     ],
                   ),
                 ),
@@ -1477,6 +1399,9 @@ class _NowPlayingScreenState extends ConsumerState<NowPlayingScreen> {
                     ? _watchMotionArtwork(context, ref, motionSong)
                     : null;
                 final motionArtwork = _shownMotion(state);
+                final solidBackground = ref.watch(
+                  playerSolidBackgroundProvider,
+                );
                 return MaterialPlayerBackdrop(
                   mediaItem: mediaItem,
                   colorScheme: colorScheme,
@@ -1487,7 +1412,8 @@ class _NowPlayingScreenState extends ConsumerState<NowPlayingScreen> {
                   ),
                   wholeCover: true,
                   titleTop: _titleTop,
-                  movingBackground: movingBackground,
+                  movingBackground: !solidBackground && movingBackground,
+                  solidBackground: solidBackground,
                   playsMotionArtwork: true,
                   videoUrl: motionArtwork?.source,
                   resolvingVideo: state?.isLoading == true,
@@ -1641,6 +1567,140 @@ class _NowPlayingScreenState extends ConsumerState<NowPlayingScreen> {
           ],
         ),
       ),
+    );
+  }
+
+  /// Segmented bottom pill: [Shuffle (round left), Devices (square),
+  /// Repeat (square), Like (round right)] with consistent M3E corner radii.
+  Widget _buildSegmentedFooterPill({
+    required BuildContext context,
+    required MediaItem mediaItem,
+    required ColorScheme colorScheme,
+    required ColorScheme footerScheme,
+    required double segmentWidth,
+  }) {
+    const height = 46.0;
+    const outer = Radius.circular(23);
+    const inner = Radius.circular(8);
+    const gap = 4.0;
+    final slotWidth = math.min(segmentWidth, 56.0);
+
+    Widget segment({
+      required BorderRadiusGeometry radius,
+      required bool selected,
+      required Color activeBg,
+      required Color activeFg,
+      required Widget child,
+      required VoidCallback onTap,
+      required String tooltip,
+    }) {
+      final shape = RoundedRectangleBorder(borderRadius: radius);
+      return Tooltip(
+        message: tooltip,
+        child: Material(
+          color: selected ? activeBg : Colors.transparent,
+          shape: shape,
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            customBorder: shape,
+            onTap: onTap,
+            child: SizedBox(
+              width: slotWidth,
+              height: height,
+              child: Center(
+                child: IconTheme(
+                  data: IconThemeData(
+                    size: 22,
+                    color: selected ? activeFg : colorScheme.onSurfaceVariant,
+                  ),
+                  child: child,
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+    }
+
+    return Consumer(
+      builder: (context, pillRef, _) {
+        final shuffle = watchPlaybackMode(
+          context,
+          pillRef,
+          PlayerPlaybackMode.shuffle,
+        );
+        final repeat = watchPlaybackMode(
+          context,
+          pillRef,
+          PlayerPlaybackMode.repeat,
+        );
+        final loved = watchPlayerItemLoved(pillRef, mediaItem);
+        return Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            segment(
+              radius: const BorderRadiusDirectional.horizontal(
+                start: outer,
+                end: inner,
+              ),
+              selected: shuffle.selected,
+              activeBg: footerScheme.primaryContainer,
+              activeFg: footerScheme.onPrimaryContainer,
+              tooltip: shuffle.tooltip,
+              onTap: shuffle.onPressed,
+              child: AppIcon(shuffle.icon),
+            ),
+            const SizedBox(width: gap),
+            Material(
+              color: Colors.transparent,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(8),
+              ),
+              clipBehavior: Clip.antiAlias,
+              child: SizedBox(
+                width: slotWidth,
+                height: height,
+                child: Center(
+                  child: AudioOutputButton(
+                    color: colorScheme.onSurfaceVariant,
+                    onPickerChanged: (open) {
+                      if (!mounted) return;
+                      setState(() => _audioOutputOpen = open);
+                      _scheduleLyricsControlsHide();
+                      if (!open) _coverControls.restart();
+                    },
+                  ),
+                ),
+              ),
+            ),
+            const SizedBox(width: gap),
+            segment(
+              radius: BorderRadius.circular(8),
+              selected: repeat.selected,
+              activeBg: footerScheme.primaryContainer,
+              activeFg: footerScheme.onPrimaryContainer,
+              tooltip: repeat.tooltip,
+              onTap: repeat.onPressed,
+              child: AppIcon(repeat.icon),
+            ),
+            const SizedBox(width: gap),
+            segment(
+              radius: const BorderRadiusDirectional.horizontal(
+                start: inner,
+                end: outer,
+              ),
+              selected: loved,
+              activeBg: colorScheme.errorContainer.withValues(alpha: 0.45),
+              activeFg: colorScheme.error,
+              tooltip: loved
+                  ? context.l10n.trackOptionRemoveFromLoved
+                  : context.l10n.trackOptionAddToLoved,
+              onTap: () => togglePlayerItemLoved(context, pillRef, mediaItem),
+              child: AppIcon(loved ? Icons.favorite : Icons.favorite_border),
+            ),
+          ],
+        );
+      },
     );
   }
 

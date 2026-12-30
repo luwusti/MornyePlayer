@@ -898,7 +898,67 @@ extension _QueueTabCovers on _QueueTabState {
             index: index,
             artist: artistName,
             playing: playing,
-            child: child!,
+            child: Stack(
+              fit: StackFit.expand,
+              children: [
+                child!,
+                Positioned.fill(
+                  child: IgnorePointer(
+                    child: DecoratedBox(
+                      decoration: BoxDecoration(
+                        gradient: LinearGradient(
+                          begin: Alignment.topCenter,
+                          end: Alignment.bottomCenter,
+                          stops: const [0.42, 1.0],
+                          colors: [
+                            Colors.transparent,
+                            Colors.black.withValues(alpha: 0.8),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+                Positioned(
+                  left: 10,
+                  right: 10,
+                  bottom: 10,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(
+                        albumName,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: (look.large
+                                ? Theme.of(context).textTheme.bodyMedium
+                                : Theme.of(context).textTheme.bodySmall)
+                            ?.copyWith(
+                              fontWeight: FontWeight.w700,
+                              color: playing
+                                  ? Theme.of(context).colorScheme.primaryContainer
+                                  : Colors.white,
+                            ),
+                      ),
+                      Text(
+                        completeness != null
+                            ? '$artistName · ${completeness.badge}'
+                            : artistName,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: (look.large
+                                ? Theme.of(context).textTheme.bodySmall
+                                : Theme.of(context).textTheme.labelSmall)
+                            ?.copyWith(
+                              color: Colors.white.withValues(alpha: 0.82),
+                            ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
           ),
           overlays: [
             if (onPlay != null && isDesktopPlatform)
@@ -1260,58 +1320,7 @@ class _CoverCell extends StatelessWidget {
                 borderRadius: BorderRadius.circular(look.radius),
                 child: Stack(
                   fit: StackFit.expand,
-                  children: [
-                    cover,
-                    if (overlayCaption) ...[
-                      Positioned.fill(
-                        child: IgnorePointer(
-                          child: DecoratedBox(
-                            decoration: BoxDecoration(
-                              gradient: LinearGradient(
-                                begin: Alignment.topCenter,
-                                end: Alignment.bottomCenter,
-                                stops: const [0.42, 1.0],
-                                colors: [
-                                  Colors.transparent,
-                                  Colors.black.withValues(alpha: 0.8),
-                                ],
-                              ),
-                            ),
-                          ),
-                        ),
-                      ),
-                      Positioned(
-                        left: 10,
-                        right: 10,
-                        bottom: 10,
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Text(
-                              title,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: (large ? text.bodyMedium : text.bodySmall)
-                                  ?.copyWith(
-                                    fontWeight: FontWeight.w700,
-                                    color: highlighted
-                                        ? colors.primaryContainer
-                                        : Colors.white,
-                                  ),
-                            ),
-                            subtitle(
-                              (large ? text.bodySmall : text.labelSmall)
-                                  ?.copyWith(
-                                    color: Colors.white.withValues(alpha: 0.82),
-                                  ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ],
-                    ...overlays,
-                  ],
+                  children: [cover, ...overlays],
                 ),
               ),
             ),

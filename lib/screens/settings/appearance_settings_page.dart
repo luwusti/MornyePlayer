@@ -732,12 +732,48 @@ class _AppearancePhonePageState extends ConsumerState<_AppearancePhonePage> {
     final theme = ref.watch(themeProvider);
     final themes = ref.read(themeProvider.notifier);
     final notifier = ref.read(settingsProvider.notifier);
-    final (hero, blur) = ref.watch(
+    final (hero, blur, movingBg) = ref.watch(
       settingsProvider.select(
-        (s) => (s.heroAnimationsEnabled, s.forceBackdropBlur),
+        (s) => (
+          s.heroAnimationsEnabled,
+          s.forceBackdropBlur,
+          s.playerMovingBackground,
+        ),
       ),
     );
+    final solidBg = ref.watch(playerSolidBackgroundProvider);
+    final playerBgMode = solidBg
+        ? 'solid'
+        : movingBg
+        ? 'motion'
+        : 'blur';
     return [
+      _header('Fondo del reproductor'),
+      _box(
+        SettingsGroup(
+          children: [
+            SettingsSegmentedRow(
+              icon: Icons.wallpaper_outlined,
+              title: 'Estilo de fondo',
+              description:
+                  'Elegí entre fondo liso temático, desenfocado o desenfocado en movimiento.',
+              labels: const {
+                'solid': 'Liso',
+                'blur': 'Desenfocado',
+                'motion': 'Movimiento',
+              },
+              selected: playerBgMode,
+              onChanged: (mode) {
+                ref
+                    .read(playerSolidBackgroundProvider.notifier)
+                    .setValue(mode == 'solid');
+                notifier.setPlayerMovingBackground(mode == 'motion');
+              },
+              showDivider: false,
+            ),
+          ],
+        ),
+      ),
       _header(l10n.appearanceGroupFont),
       _box(
         SettingsRevealGroup(

@@ -92,32 +92,37 @@ Widget playerTimelineClocks({
         hours: spoken,
       ),
     );
-    return labels = Row(
-      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-      crossAxisAlignment: mornye && center != null
-          ? CrossAxisAlignment.start
-          : CrossAxisAlignment.center,
+    return labels = Stack(
+      alignment: Alignment.center,
       children: [
-        if (mornye)
-          clock(false)
-        else
-          ScrubTime(
-            format(seconds),
-            style: style,
-            scrubbing: scrubbing,
-            alignment: Alignment.centerLeft,
-          ),
-        if (center != null) Expanded(child: Center(child: center)),
-        if (mornye)
-          clock(true)
-        else
-          PlayerLengthClock(
-            seconds: seconds,
-            length: duration.inSeconds,
-            format: format,
-            style: style,
-            scrubbing: scrubbing,
-          ),
+        Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          crossAxisAlignment: mornye && center != null
+              ? CrossAxisAlignment.start
+              : CrossAxisAlignment.center,
+          children: [
+            if (mornye)
+              clock(false)
+            else
+              ScrubTime(
+                format(seconds),
+                style: style,
+                scrubbing: scrubbing,
+                alignment: Alignment.centerLeft,
+              ),
+            if (mornye)
+              clock(true)
+            else
+              PlayerLengthClock(
+                seconds: seconds,
+                length: duration.inSeconds,
+                format: format,
+                style: style,
+                scrubbing: scrubbing,
+              ),
+          ],
+        ),
+        if (center != null) Align(alignment: Alignment.center, child: center),
       ],
     );
   }
@@ -319,7 +324,7 @@ class PlayerPlaybackControls extends ConsumerWidget {
                       ? 0
                       : mornye
                       ? _mornyeTimelinePadding
-                      : 16,
+                      : 12,
                 ),
                 child: Column(
                   children: [
@@ -337,13 +342,11 @@ class PlayerPlaybackControls extends ConsumerWidget {
                         thumbColor: mornye
                             ? colorScheme.onSurface
                             : colorScheme.primary,
-                        // A 7dp thumb was hard to grab; 10dp with a 24dp overlay
-                        // gives the drag gesture a full-size target.
                         thumbShape: const RoundSliderThumbShape(
-                          enabledThumbRadius: 10,
+                          enabledThumbRadius: 7,
                         ),
                         overlayShape: const RoundSliderOverlayShape(
-                          overlayRadius: 24,
+                          overlayRadius: 16,
                         ),
                       ),
                       child: UpNextPart(
@@ -356,7 +359,7 @@ class PlayerPlaybackControls extends ConsumerWidget {
                         ),
                       ),
                     ),
-                    if (!mornye) const SizedBox(height: 8),
+                    if (!mornye) const SizedBox(height: 4),
                     // Mornye sets the times and the pill between them
                     // close under the track, inside its touch band.
                     Transform.translate(
@@ -367,7 +370,7 @@ class PlayerPlaybackControls extends ConsumerWidget {
                               ? 0
                               : mornye
                               ? MornyePlayerSlider.horizontalInset
-                              : 12,
+                              : 16,
                         ),
                         child: playerTimelineClocks(
                           mediaId: mediaId,
@@ -415,8 +418,8 @@ class PlayerPlaybackControls extends ConsumerWidget {
             height: desktopMornye
                 ? 0
                 : compact
-                ? 8
-                : transportTopPadding + (mornye ? 0 : 8),
+                ? 6
+                : 10,
           ),
           // The reference app sets previous and next 87 pt either side of
           // play, whatever the timeline's width, with the modes' glyphs
@@ -503,7 +506,8 @@ class PlayerPlaybackControls extends ConsumerWidget {
                 playing: isPlaying,
                 loading: isLoading,
                 compact: compact,
-                sideFill: controlFill,
+                // Solid themed palette buttons (Pixel Player style).
+                sideFill: null,
                 // Shuffle and repeat line up with the timeline's ends. Without
                 // them, the transport spans the column alone.
                 fill: edgeAligned || !showModes,
@@ -1149,88 +1153,56 @@ class _QualityBadge extends ConsumerWidget {
 
   Widget _buildBadge(BuildContext context, {required bool simple}) {
     final mornye = context.isMornye;
-    // Mornye names a lossless tier in a small plate (Lossless, Hi-Res
-    // Lossless); its bit depth and sample rate are one tap away in the Audio
-    // info sheet. Any other format keeps its figures.
     final word = metadata.simpleQualityLabel;
-    final tier = word == simpleQualityLossless || word == simpleQualityHiRes;
-    final text = mornye && tier
-        ? playerQualityBadgeLabel(word)
-        : simple
-        ? word
-        : metadata.qualityLabel;
+    final isHiRes = word == simpleQualityHiRes;
+    final text = simple ? word : metadata.qualityLabel;
     if (text == null || text.isEmpty) return const SizedBox.shrink();
-    final radius = BorderRadius.circular(mornye ? 6 : 20);
-    final badgeInner = Container(
-      padding: EdgeInsets.symmetric(
-        horizontal: plain
-            ? 4
-            : mornye
-            ? 8
-            : 12,
-        vertical: plain
-            ? 0
-            : mornye
-            ? 3
-            : 5,
-      ),
-      decoration: BoxDecoration(
-        color: plain
-            ? null
-            : mornye
-            ? colorScheme.onSurface.withValues(alpha: 0.10)
-            : (fill ?? colorScheme.surfaceContainerHigh).withValues(alpha: 0.62),
-        borderRadius: radius,
-        border: plain || mornye
-            ? null
-            : Border.all(
-                color: colorScheme.outlineVariant.withValues(alpha: 0.25),
-              ),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          if (mornye && tier)
-            LosslessMark(
-              size: plain ? 10 : 11,
-              color: colorScheme.onSurfaceVariant,
-            )
-          else
-            AppIcon.adaptive(
-              Icons.graphic_eq,
-              size: mornye ? 13 : 14,
-              color: colorScheme.onSurfaceVariant,
-            ),
-          SizedBox(width: mornye ? 5 : 6),
-          Flexible(
-            child: Text(
-              text,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                fontSize: plain ? 10 : 12,
-                fontWeight: mornye ? FontWeight.w500 : null,
-                color: colorScheme.onSurfaceVariant,
-                letterSpacing: 0.2,
-              ),
-            ),
+    final parts = text
+        .split('•')
+        .map((p) => p.trim())
+        .where((p) => p.isNotEmpty)
+        .toList();
+    final contentColor = colorScheme.onSurface.withValues(alpha: 0.96);
+    final pill = AnimatedSize(
+      duration: const Duration(milliseconds: 350),
+      curve: Curves.fastOutSlowIn,
+      child: Container(
+        padding: EdgeInsets.symmetric(
+          horizontal: plain ? 4 : 10,
+          vertical: plain ? 0 : 3,
+        ),
+        decoration: BoxDecoration(
+          color: plain ? null : colorScheme.onSurface.withValues(alpha: 0.14),
+          borderRadius: BorderRadius.circular(999),
+        ),
+        child: Directionality(
+          textDirection: TextDirection.ltr,
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (isHiRes)
+                Padding(
+                  padding: const EdgeInsets.only(right: 4),
+                  child: Icon(
+                    Icons.high_quality_rounded,
+                    size: 14,
+                    color: contentColor,
+                  ),
+                ),
+              for (var i = 0; i < parts.length; i++)
+                _RollingQualityPart(
+                  text: i == 0 ? parts[i] : ' • ${parts[i]}',
+                  color: contentColor,
+                  fontSize: plain ? 10 : 11,
+                ),
+            ],
           ),
-        ],
+        ),
       ),
     );
-    final badge = plain || mornye
-        ? badgeInner
-        : ClipRRect(
-            borderRadius: radius,
-            child: BackdropFilter(
-              filter: ImageFilter.blur(sigmaX: 16, sigmaY: 16),
-              child: badgeInner,
-            ),
-          );
     final label = context.l10n.audioInfoTitle;
     final song = metadata.item?.id;
     void open() {
-      // A press that started before the label began to fade can still end.
       if (metadata.item?.id != song) return;
       showAudioInfoSheet(
         context,
@@ -1244,24 +1216,73 @@ class _QualityBadge extends ConsumerWidget {
     }
 
     return Semantics(
-      key: ValueKey(text),
       button: true,
       label: label,
       child: Tooltip(
         message: label,
         excludeFromSemantics: true,
-        // It gives under a press, as the speed pill beside it.
         child: PhonePressable(
           builder: (context, onPress) => Material(
             type: MaterialType.transparency,
             child: InkWell(
-              borderRadius: radius,
+              borderRadius: BorderRadius.circular(999),
               onTap: open,
               onHighlightChanged: onPress,
-              // A pointer needs no 44 pt band; the plain label stays on its
-              // line.
-              child: plain ? badge : PlayerTimelinePillBox(child: badge),
+              child: plain ? pill : PlayerTimelinePillBox(child: pill),
             ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Ported from PixelPlayer v1.0.0-alpha.40 AudioQualityChip RollingLabelPart:
+/// each codec/bitrate/sample-rate segment slides upward smoothly on change.
+class _RollingQualityPart extends StatelessWidget {
+  const _RollingQualityPart({
+    required this.text,
+    required this.color,
+    required this.fontSize,
+  });
+
+  final String text;
+  final Color color;
+  final double fontSize;
+
+  @override
+  Widget build(BuildContext context) {
+    return ClipRect(
+      child: AnimatedSwitcher(
+        duration: const Duration(milliseconds: 350),
+        reverseDuration: const Duration(milliseconds: 120),
+        switchInCurve: Curves.fastOutSlowIn,
+        switchOutCurve: Curves.fastOutSlowIn,
+        transitionBuilder: (child, animation) {
+          final isIncoming = child.key == ValueKey(text);
+          final offset = isIncoming
+              ? Tween<Offset>(
+                  begin: const Offset(0, 0.5),
+                  end: Offset.zero,
+                ).animate(animation)
+              : Tween<Offset>(
+                  begin: const Offset(0, -0.5),
+                  end: Offset.zero,
+                ).animate(animation);
+          return FadeTransition(
+            opacity: animation,
+            child: SlideTransition(position: offset, child: child),
+          );
+        },
+        child: Text(
+          text,
+          key: ValueKey(text),
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: Theme.of(context).textTheme.labelSmall?.copyWith(
+            fontSize: fontSize,
+            fontWeight: FontWeight.w500,
+            color: color,
           ),
         ),
       ),

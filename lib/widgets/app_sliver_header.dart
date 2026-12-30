@@ -980,8 +980,7 @@ class AppSliverHeader extends StatelessWidget {
     final low =
         leading == null &&
         !isDesktopPlatform &&
-        size.height >= size.width &&
-        size.height < _lowWindowHeight;
+        size.height >= size.width;
     // At rest the large line paints whole below the row, also where a short
     // landscape, computer or scaled header would tuck it under. The window
     // buttons, taller than the row at a small Interface size, also need the
@@ -990,7 +989,7 @@ class AppSliverHeader extends StatelessWidget {
         ? desktopTitleBarHeightFor(context)
         : 0.0;
     final underRow = math.max(
-      kToolbarHeight + tokens.gapLg + lineHeight,
+      kToolbarHeight + (low ? 4.0 : tokens.gapLg) + lineHeight,
       buttons + tokens.gapLg + (headingRow + lineHeight) / 2,
     );
     final expandedHeight = low ? underRow : math.max(maxHeight, underRow);

@@ -1510,8 +1510,8 @@ extension _QueueTabItemWidgets on _QueueTabState {
           time: status == null,
         );
         if (_touchLibrary(context)) {
-          // A wide tablet's row shows the quality in its own column.
-          final qualityShown = _songRowColumns(context) < 3;
+          // Keep Library song rows clean: artist name only (no codec/bitrate).
+          const qualityShown = false;
           return _plainLibrarySongSubtitle(
             context,
             item,

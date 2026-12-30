@@ -223,11 +223,27 @@ class _LyricsSettingsPageState extends ConsumerState<LyricsSettingsPage> {
     // Another app playing has its own lyrics view.
     if (!settings.usesBuiltInPlayer) return const [];
     final lockScreen = settings.lockScreenLyrics;
+    final readLocalLrc = ref.watch(readLocalLrcSidecarsProvider);
     return [
       SliverToBoxAdapter(
         child: SettingsGroup(
           connected: true,
-          children: [_sizeRow(), _keepScreenOnRow(), _timingRow()],
+          children: [
+            _sizeRow(),
+            _keepScreenOnRow(),
+            _timingRow(),
+            SettingsSwitchItem(
+              icon: Icons.lyrics_outlined,
+              title: 'Leer archivos .lrc locales',
+              subtitle:
+                  'Cargar letras desde archivos .lrc en la misma carpeta que la canción.',
+              value: readLocalLrc,
+              onChanged: (value) => ref
+                  .read(readLocalLrcSidecarsProvider.notifier)
+                  .setValue(value),
+              showDivider: false,
+            ),
+          ],
         ),
       ),
       ..._outputSlivers(),

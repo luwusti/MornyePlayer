@@ -32,9 +32,9 @@ class ExpressiveSeekTrack extends StatefulWidget {
   final bool held;
 
   static const double restTrack = 4;
-  static const double heldTrack = 8;
-  static const Size restHandle = Size(4, 24);
-  static const Size heldHandle = Size(4, 32);
+  static const double heldTrack = 7;
+  static const Size restHandle = Size(14, 14);
+  static const Size heldHandle = Size(19, 19);
 
   @override
   State<ExpressiveSeekTrack> createState() => _ExpressiveSeekTrackState();
@@ -81,7 +81,7 @@ class _ExpressiveSeekTrackState extends State<ExpressiveSeekTrack>
     _theme = SliderTheme.of(context).copyWith(
       trackHeight: ExpressiveSeekTrack.restTrack,
       trackShape: _trackShape,
-      thumbShape: _answersHold ? _thumbShape : const HandleThumbShape(),
+      thumbShape: _thumbShape,
       thumbSize: const WidgetStatePropertyAll(ExpressiveSeekTrack.restHandle),
     );
     _syncHold();
@@ -141,11 +141,15 @@ class _ExpressiveSeekTrackState extends State<ExpressiveSeekTrack>
   );
 }
 
-/// The handle bar, grown toward [ExpressiveSeekTrack.heldHandle] by [hold].
-class _HeldHandleShape extends HandleThumbShape {
+/// Round dot thumb (Pixel Player style) that grows gently while held.
+class _HeldHandleShape extends SliderComponentShape {
   const _HeldHandleShape(this.hold);
 
   final Animation<double> hold;
+
+  @override
+  Size getPreferredSize(bool isEnabled, bool isDiscrete) =>
+      ExpressiveSeekTrack.restHandle;
 
   @override
   void paint(
@@ -162,31 +166,11 @@ class _HeldHandleShape extends HandleThumbShape {
     required double textScaleFactor,
     required Size sizeWithOverflow,
   }) {
-    final t = hold.value;
-    super.paint(
-      context,
-      center,
-      activationAnimation: activationAnimation,
-      enableAnimation: enableAnimation,
-      isDiscrete: isDiscrete,
-      labelPainter: labelPainter,
-      parentBox: parentBox,
-      sliderTheme: t <= 0
-          ? sliderTheme
-          : sliderTheme.copyWith(
-              thumbSize: WidgetStatePropertyAll(
-                Size.lerp(
-                  ExpressiveSeekTrack.restHandle,
-                  ExpressiveSeekTrack.heldHandle,
-                  t,
-                ),
-              ),
-            ),
-      textDirection: textDirection,
-      value: value,
-      textScaleFactor: textScaleFactor,
-      sizeWithOverflow: sizeWithOverflow,
-    );
+    final t = hold.value.clamp(0.0, 1.0);
+    final radius = 7.0 + 2.5 * t;
+    final color =
+        sliderTheme.thumbColor ?? sliderTheme.activeTrackColor ?? Colors.white;
+    context.canvas.drawCircle(center, radius, Paint()..color = color);
   }
 }
 
@@ -280,8 +264,8 @@ class ExpressiveSeekTrackShape extends RoundedRectSliderTrackShape {
         valueIndicatorLabel: inactive,
       ),
       trackHeight: track.height,
-      handleGap: 6,
-      handleThickness: 4,
+      handleGap: 0,
+      handleThickness: 0,
       insideCornerSize: 2,
       cornerRadius: track.height / 2,
       stopIndicatorSize: 4,

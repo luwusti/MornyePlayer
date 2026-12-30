@@ -211,36 +211,33 @@ extension _QueueTabSelectionActions on _QueueTabState {
     Offset position, {
     VoidCallback? onOpenDetails,
   }) async {
-    final forMenu = !_selectedIds.contains(item.id);
-    if (forMenu) {
-      _contextMenuSelection = true;
-      _applyDesktopClick(item.id, DesktopClick.replace, const []);
-      _hideSelectionOverlay();
-    }
-    final chosen = await showContextMenu(
+    final alreadySelected = _isSelectionMode && _selectedIds.contains(item.id);
+    final menuItems = alreadySelected
+        ? _selectedItemsFromAll(libraryItems)
+        : [item];
+    await showContextMenu(
       context,
       position: position,
-      subject: libraryTrackMenuSubject(
-        context,
-        _selectedItemsFromAll(libraryItems),
-      ),
+      subject: libraryTrackMenuSubject(context, menuItems),
       groups: libraryTrackMenuGroups(
         context,
         ref,
-        items: _selectedItemsFromAll(libraryItems),
+        items: menuItems,
         onPlay: () => _playLibraryItem(item, libraryItems),
         onOpenDetails: onOpenDetails,
-        onDone: _exitSelectionMode,
+        onDone: alreadySelected ? _exitSelectionMode : () {},
         onReEnrich: (task) => _reEnrichSelectedFromQueue(libraryItems, task),
         onConvert: () => _showBatchConvertSheet(this.context, libraryItems),
-        onDelete: () => _deleteSelected(libraryItems),
+        onDelete: () {
+          if (!alreadySelected) {
+            _selectedIds
+              ..clear()
+              ..add(item.id);
+          }
+          _deleteSelected(libraryItems);
+        },
       ),
     );
-    if (!forMenu || !mounted) return;
-    // A bulk action (re-enrich, convert, delete) kept the selection and
-    // shows the toolbar again.
-    _setState(() => _contextMenuSelection = false);
-    if (!chosen) _exitSelectionMode();
   }
 
   void _selectRangeTo(String itemId, List<UnifiedLibraryItem> visibleItems) {

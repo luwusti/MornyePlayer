@@ -121,7 +121,7 @@ extension _QueueTabSections on _QueueTabState {
       return _sectionInitial(item.albumName);
     }
     if (_dateSorts.contains(_sortMode)) {
-      return _arrivalLabel(context, item.addedAt);
+      return null;
     }
     if (_releaseSorts.contains(_sortMode)) {
       return _releaseSectionLabel(context, item);

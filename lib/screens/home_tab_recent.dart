@@ -103,7 +103,80 @@ extension _HomeTabRecentUI on _HomeTabState {
               },
             ),
           ),
+        _buildSearchGenresSliver(context, colorScheme),
       ],
+    );
+  }
+
+  /// Genres section moved from Library into Search below Recents.
+  Widget _buildSearchGenresSliver(
+    BuildContext context,
+    ColorScheme colorScheme,
+  ) {
+    return Consumer(
+      builder: (context, genreRef, _) {
+        final genres = genreRef.watch(libraryGenresProvider).value ?? const [];
+        if (genres.isEmpty) {
+          return const SliverToBoxAdapter(child: SizedBox.shrink());
+        }
+        final inset = 16 + homeContentInset(context);
+        final height = GenreCard.heightOf(context);
+        return SliverMainAxisGroup(
+          slivers: [
+            SliverToBoxAdapter(
+              child: Padding(
+                padding: EdgeInsets.fromLTRB(inset, 20, inset, 10),
+                child: Text(
+                  context.l10n.libraryGenres,
+                  style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                    fontWeight: FontWeight.w700,
+                    color: colorScheme.onSurface,
+                  ),
+                ),
+              ),
+            ),
+            SliverPadding(
+              padding: EdgeInsets.fromLTRB(inset, 0, inset, 16),
+              sliver: SliverGrid(
+                gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                  crossAxisCount: 2,
+                  mainAxisSpacing: 12,
+                  crossAxisSpacing: 12,
+                  mainAxisExtent: height,
+                ),
+                delegate: SliverChildBuilderDelegate((context, index) {
+                  final entry = genres[index];
+                  return GenreCovers(
+                    entry: entry,
+                    builder: (context, covers) => GenreCard(
+                      name: entry.name,
+                      songs: context.l10n.tracksCount(entry.trackCount),
+                      colorSource: covers.firstOrNull,
+                      onTap: () => Navigator.of(context).push(
+                        MaterialPageRoute<void>(
+                          builder: (_) => LibraryMixScreen.genre(genre: entry),
+                        ),
+                      ),
+                      covers: [
+                        for (final _ in covers.isEmpty ? [null] : covers)
+                          ClipRRect(
+                            borderRadius: BorderRadius.circular(
+                              GenreCard.coverRadius,
+                            ),
+                            child: LibraryBrowseArtwork(
+                              entry: entry,
+                              cacheWidth: 200,
+                            ),
+                          ),
+                      ],
+                    ),
+                  );
+                }, childCount: genres.length),
+              ),
+            ),
+          ],
+        );
+      },
     );
   }
 

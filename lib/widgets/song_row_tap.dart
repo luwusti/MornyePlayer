@@ -10,16 +10,9 @@ import 'package:mornye/widgets/app_icon.dart';
 import 'package:mornye/widgets/app_icon_button.dart';
 import 'package:mornye/widgets/track_card.dart';
 
-/// Whether a tap on a Library song row plays the song, with the row's
-/// button opening its details, rather than the reverse, which is the
-/// default ([AppSettings.librarySongTap]).
-final librarySongTapPlaysProvider = Provider<bool>(
-  (ref) => ref.watch(
-    settingsProvider.select(
-      (s) => s.librarySongTap == AppSettings.librarySongTapPlay,
-    ),
-  ),
-);
+/// In Pixel Player, tapping a song row always plays it; details live in the
+/// 3-dots menu.
+final librarySongTapPlaysProvider = Provider<bool>((ref) => true);
 
 /// The tap of a song row that has both a details page and a play button:
 /// [play], which should do what the play button does, when
@@ -66,14 +59,14 @@ class SongRowButton extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     if (!ref.watch(librarySongTapPlaysProvider)) return playButton;
     final tooltip = context.l10n.desktopMenuShowDetails;
-    // A page of text, not the circled "i": beside a row's circled error
-    // sign the two read as the same warning.
-    const glyph = Icons.article_outlined;
+    // Pixel Player style: 3-dots button opens song info/details directly,
+    // replacing the old play button while tapping the row plays the song.
+    const glyph = Icons.more_vert;
     if (size == SongRowButtonSize.grid) {
       return TrackGridPlayButton(
         tooltip: tooltip,
         onPressed: onOpenDetails,
-        icon: context.adaptiveIcon(glyph),
+        icon: glyph,
         compact: true,
       );
     }
@@ -82,20 +75,18 @@ class SongRowButton extends ConsumerWidget {
     return AppIconButton(
       tooltip: tooltip,
       onPressed: onOpenDetails,
-      icon: AppIcon.adaptive(
+      icon: AppIcon(
         glyph,
-        // Smaller than the play glyph it replaces: details are the lesser
-        // action of the row.
-        size: dense ? 16 : 20,
-        color: context.isMornye
-            ? colorScheme.primary
-            : colorScheme.onSurfaceVariant,
+        size: dense ? 18 : 20,
+        color: colorScheme.onSurfaceVariant,
       ),
       style: IconButton.styleFrom(
-        minimumSize: Size.square(dense ? 32 : context.tokens.minTouchTarget),
-        padding: dense ? EdgeInsets.zero : null,
+        backgroundColor: dense
+            ? null
+            : colorScheme.surfaceContainerHighest.withValues(alpha: 0.65),
+        minimumSize: Size.square(dense ? 32 : 38),
+        padding: EdgeInsets.zero,
         tapTargetSize: dense ? MaterialTapTargetSize.shrinkWrap : null,
-        // As in AlbumTrackPlayButton: nothing of the theme's fade shows here.
         animationDuration: Duration.zero,
       ),
     );

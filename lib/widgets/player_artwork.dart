@@ -369,7 +369,7 @@ class _ArtworkCrossfadeState extends State<_ArtworkCrossfade>
   /// The opaque base, one cover still fading in and the newest one.
   static const _maxLayers = 3;
 
-  static const _blurZoomDuration = Duration(milliseconds: 1700);
+  static const _blurZoomDuration = Duration(milliseconds: 800);
   static const _peakBlurSigma = 18.0;
 
   bool get _useBlurZoom => widget.scale != null;
