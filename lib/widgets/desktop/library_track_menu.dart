@@ -20,7 +20,8 @@ import 'package:mornye/services/library_database.dart';
 import 'package:mornye/services/lyrics_sidecar.dart';
 import 'package:mornye/services/platform_bridge.dart';
 import 'package:mornye/utils/lyrics_parser.dart';
-import 'package:mornye/models/local_library_item.dart';
+import 'package:mornye/models/library_database_models.dart'
+    show LocalLibraryItem;
 import 'package:mornye/theme/mornye_theme.dart';
 import 'package:mornye/utils/file_access.dart'
     show isContentUri, stripCueTrackSuffix;
@@ -176,7 +177,7 @@ Future<void> _openLocalAlbumForItem(
   if (albumName.isEmpty) {
     showAppSnackBar(
       context,
-      content: Text(context.l10n.snackbarAlbumInfoUnavailable),
+      content: const Text('Información del álbum local no disponible'),
     );
     return;
   }
