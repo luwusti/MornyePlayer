@@ -614,15 +614,42 @@ extension _QueueTabFilterWidgets on _QueueTabState {
     // Keep the same slivers so neither change rebuilds a visible card.
     Widget scrollView({required List<Widget> slivers}) {
       return Builder(
-        builder: (context) => CustomScrollView(
-          keyboardDismissBehavior: searchedListKeyboard,
-          scrollCacheExtent:
-              historyViewMode == 'grid' &&
-                  LibraryFastScroller.draggingOf(context)
-              ? const ScrollCacheExtent.pixels(0)
-              : null,
-          slivers: slivers,
-        ),
+        builder: (context) {
+          final isDark = colorScheme.brightness == Brightness.dark;
+          final containerColor = isDark
+              ? Color.lerp(colorScheme.surface, Colors.black, 0.26)!
+              : colorScheme.surfaceContainerLow;
+          return CustomScrollView(
+            keyboardDismissBehavior: searchedListKeyboard,
+            scrollCacheExtent:
+                historyViewMode == 'grid' &&
+                    LibraryFastScroller.draggingOf(context)
+                ? const ScrollCacheExtent.pixels(0)
+                : null,
+            slivers: [
+              if (!context.isMornye && rootLibrary)
+                SliverPadding(
+                  padding: const EdgeInsets.only(top: 6),
+                  sliver: DecoratedSliver(
+                    decoration: BoxDecoration(
+                      color: containerColor,
+                      borderRadius: const BorderRadius.vertical(
+                        top: Radius.circular(26),
+                      ),
+                    ),
+                    sliver: SliverMainAxisGroup(
+                      slivers: [
+                        const SliverToBoxAdapter(child: SizedBox(height: 8)),
+                        ...slivers,
+                      ],
+                    ),
+                  ),
+                )
+              else
+                ...slivers,
+            ],
+          );
+        },
       );
     }
 
@@ -698,7 +725,7 @@ extension _QueueTabFilterWidgets on _QueueTabState {
       key: const ValueKey('library-list'),
       loading: reading,
       loadingDelay: loadingMarkDelay,
-      form: filterMode == 'albums' ? null : historyViewMode,
+      form: historyViewMode,
       sliver: reading ? SliverToBoxAdapter(child: loadingMark()) : list(),
     );
 
@@ -790,7 +817,17 @@ extension _QueueTabFilterWidgets on _QueueTabState {
 
         if (albumsCountRow || (filterMode == 'albums' && reading))
           arriving(
-            () => covers
+            () => historyViewMode == 'list'
+                ? SliverPadding(
+                    padding: EdgeInsets.symmetric(
+                      horizontal: 12 + wideListInset(context),
+                    ),
+                    sliver: SliverList.builder(
+                      itemCount: orderedAlbums.length,
+                      itemBuilder: albumCell,
+                    ),
+                  )
+                : covers
                 ? _coverGrid(
                     context,
                     mode: 'albums',
@@ -1527,6 +1564,71 @@ extension _QueueTabFilterWidgets on _QueueTabState {
             completeness.expected!,
             completeness.expected! - completeness.present,
           );
+    final asList =
+        ref.watch(settingsProvider.select((s) => s.historyViewMode)) == 'list';
+    if (asList) {
+      return Padding(
+        padding: const EdgeInsets.symmetric(vertical: 4),
+        child: Material(
+          color: colorScheme.surfaceContainerHigh,
+          borderRadius: BorderRadius.circular(16),
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            onTap: onTap,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+              child: Row(
+                children: [
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(12),
+                    child: SizedBox.square(
+                      dimension: 56,
+                      child: coverWidget ?? _albumPlaceholder(colorScheme),
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(
+                          albumName,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: Theme.of(context).textTheme.bodyLarge
+                              ?.copyWith(
+                                fontWeight: FontWeight.w600,
+                                color: colorScheme.onSurface,
+                              ),
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          '$artistName · ${context.l10n.tracksCount(trackCount)}',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: Theme.of(context).textTheme.bodySmall
+                              ?.copyWith(color: colorScheme.onSurfaceVariant),
+                        ),
+                      ],
+                    ),
+                  ),
+                  if (onPlay != null)
+                    IconButton(
+                      icon: Icon(
+                        Icons.play_arrow_rounded,
+                        color: colorScheme.primary,
+                      ),
+                      onPressed: onPlay,
+                      tooltip: context.l10n.tooltipPlay,
+                    ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      );
+    }
     return Semantics(
       button: true,
       label: [

@@ -551,42 +551,91 @@ extension _QueueTabSections on _QueueTabState {
     if (selected != null) _setSortMode(selected);
   }
 
-  Widget _sortSheetChoices(BuildContext sheetContext) => SettingsGroup(
-    children: [
-      for (final mode in _availableLibrarySortModes)
-        if (sheetContext.isMornye)
-          SettingsItem(
-            title: _sortLabel(sheetContext, mode),
-            selected: mode == _sortMode,
-            trailing: mode == _sortMode
-                ? AppIcon(
-                    Icons.check,
-                    color: Theme.of(sheetContext).colorScheme.primary,
-                  )
-                : const SizedBox.shrink(),
-            showDivider: mode != _availableLibrarySortModes.last,
-            onTap: () => Navigator.pop(sheetContext, mode),
-          )
-        else
-          ListTile(
-            dense: true,
-            minTileHeight: sheetContext.tokens.minTouchTarget,
-            contentPadding: EdgeInsets.symmetric(
-              horizontal: sheetContext.tokens.rowPaddingH,
+  Widget _sortSheetChoices(BuildContext sheetContext) {
+    final colorScheme = Theme.of(sheetContext).colorScheme;
+    final currentView = ref.read(settingsProvider).historyViewMode;
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (!sheetContext.isMornye) ...[
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
+            child: SegmentedButton<String>(
+              segments: [
+                ButtonSegment<String>(
+                  value: 'list',
+                  icon: const Icon(Icons.view_agenda_outlined, size: 18),
+                  label: const Text('Lista'),
+                ),
+                ButtonSegment<String>(
+                  value: 'grid',
+                  icon: const Icon(Icons.grid_view_outlined, size: 18),
+                  label: const Text('Cuadrícula'),
+                ),
+              ],
+              selected: {currentView == 'grid' ? 'grid' : 'list'},
+              onSelectionChanged: (selection) {
+                final next = selection.first;
+                ref.read(settingsProvider.notifier).setHistoryViewMode(next);
+                Navigator.pop(sheetContext);
+              },
             ),
-            titleTextStyle: Theme.of(sheetContext).textTheme.bodyLarge,
-            title: Text(_sortLabel(sheetContext, mode)),
-            selected: mode == _sortMode,
-            trailing: mode == _sortMode
-                ? AppIcon(
-                    Icons.check,
-                    color: Theme.of(sheetContext).colorScheme.primary,
-                  )
-                : null,
-            onTap: () => Navigator.pop(sheetContext, mode),
           ),
-    ],
-  );
+        ],
+        SettingsGroup(
+          children: [
+            for (final mode in _availableLibrarySortModes)
+              if (sheetContext.isMornye)
+                SettingsItem(
+                  title: _sortLabel(sheetContext, mode),
+                  selected: mode == _sortMode,
+                  trailing: mode == _sortMode
+                      ? AppIcon(
+                          Icons.check,
+                          color: colorScheme.primary,
+                        )
+                      : const SizedBox.shrink(),
+                  showDivider: mode != _availableLibrarySortModes.last,
+                  onTap: () => Navigator.pop(sheetContext, mode),
+                )
+              else
+                ListTile(
+                  dense: true,
+                  minTileHeight: sheetContext.tokens.minTouchTarget,
+                  contentPadding: EdgeInsets.symmetric(
+                    horizontal: sheetContext.tokens.rowPaddingH,
+                  ),
+                  titleTextStyle: Theme.of(sheetContext).textTheme.bodyLarge
+                      ?.copyWith(
+                        fontWeight: mode == _sortMode
+                            ? FontWeight.w700
+                            : FontWeight.w500,
+                      ),
+                  title: Text(_sortLabel(sheetContext, mode)),
+                  selected: mode == _sortMode,
+                  selectedTileColor: colorScheme.primaryContainer.withValues(
+                    alpha: 0.45,
+                  ),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(14),
+                  ),
+                  trailing: Icon(
+                    mode == _sortMode
+                        ? Icons.radio_button_checked
+                        : Icons.radio_button_off,
+                    size: 20,
+                    color: mode == _sortMode
+                        ? colorScheme.primary
+                        : colorScheme.onSurfaceVariant,
+                  ),
+                  onTap: () => Navigator.pop(sheetContext, mode),
+                ),
+          ],
+        ),
+      ],
+    );
+  }
 
   /// Albums | Singles switch at the top of the Albums page.
   Widget _buildAlbumsModeToggle(BuildContext context) {

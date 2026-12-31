@@ -46,7 +46,14 @@ const lyricsShareMaxLines = 5;
 
 typedef LyricsShareLine = ({String text, bool background});
 
-enum LyricsCardBackground { artwork, color, dark, light }
+enum LyricsCardBackground {
+  artwork,
+  color,
+  dark,
+  light,
+  pixelEditorial,
+  pixelVibrant,
+}
 
 /// The card's logical size and the scale it is captured at, so the image is
 /// 1080 wide (1920 for the wide card) on every device.
@@ -1058,6 +1065,8 @@ Map<LyricsCardBackground, String> _backgroundLabels(AppLocalizations l10n) => {
   LyricsCardBackground.color: l10n.lyricsShareBackgroundColor,
   LyricsCardBackground.dark: l10n.lyricsShareBackgroundDark,
   LyricsCardBackground.light: l10n.lyricsShareBackgroundLight,
+  LyricsCardBackground.pixelEditorial: 'Pixel Editorial',
+  LyricsCardBackground.pixelVibrant: 'Pixel Vibrante',
 };
 
 Map<LyricsCardBackground, LinearGradient> _backgroundSwatches(
@@ -1074,6 +1083,16 @@ Map<LyricsCardBackground, LinearGradient> _backgroundSwatches(
   ),
   LyricsCardBackground.light: const LinearGradient(
     colors: [Color(0xFFFFFFFF), Color(0xFFE8E4DC)],
+  ),
+  LyricsCardBackground.pixelEditorial: LinearGradient(
+    begin: Alignment.topLeft,
+    end: Alignment.bottomRight,
+    colors: [colors.secondaryContainer, colors.surface],
+  ),
+  LyricsCardBackground.pixelVibrant: LinearGradient(
+    begin: Alignment.topLeft,
+    end: Alignment.bottomRight,
+    colors: [colors.primary, colors.tertiaryContainer],
   ),
 };
 
@@ -1911,6 +1930,52 @@ class ShareCardBackdrop extends StatelessWidget {
               begin: Alignment.topCenter,
               end: Alignment.bottomCenter,
               colors: [Color(0xFFFFFFFF), Color(0xFFEDE9E1)],
+            ),
+          ),
+        );
+      case LyricsCardBackground.pixelEditorial:
+        final seed = coverColor ?? scheme.primary;
+        final hsl = HSLColor.fromColor(seed);
+        final top = hsl
+            .withSaturation((hsl.saturation * 0.85).clamp(0.28, 0.72))
+            .withLightness(0.24)
+            .toColor();
+        final bottom = hsl
+            .withSaturation((hsl.saturation * 0.65).clamp(0.18, 0.55))
+            .withLightness(0.11)
+            .toColor();
+        return DecoratedBox(
+          decoration: BoxDecoration(
+            gradient: LinearGradient(
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+              colors: [top, bottom],
+            ),
+          ),
+        );
+      case LyricsCardBackground.pixelVibrant:
+        final seed = coverColor ?? scheme.primary;
+        final hsl = HSLColor.fromColor(seed);
+        final a = hsl
+            .withSaturation((hsl.saturation * 1.1).clamp(0.42, 0.85))
+            .withLightness(0.48)
+            .toColor();
+        final b = hsl
+            .withHue((hsl.hue + 28) % 360)
+            .withSaturation((hsl.saturation * 0.95).clamp(0.35, 0.8))
+            .withLightness(0.28)
+            .toColor();
+        final c = hsl
+            .withSaturation((hsl.saturation * 0.75).clamp(0.25, 0.65))
+            .withLightness(0.14)
+            .toColor();
+        return DecoratedBox(
+          decoration: BoxDecoration(
+            gradient: LinearGradient(
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+              stops: const [0.0, 0.55, 1.0],
+              colors: [a, b, c],
             ),
           ),
         );

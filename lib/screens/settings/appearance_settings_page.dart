@@ -282,7 +282,7 @@ class AppearanceSettingsPage extends ConsumerWidget {
                 ),
             ],
 
-            const SliverToBoxAdapter(child: AppIconSetting()),
+            // App icon setting removed for Pixel Player.
 
             ...settingsSectionSlivers(
               title: context.l10n.sectionTheme,
@@ -554,7 +554,7 @@ class _AppearancePhonePageState extends ConsumerState<_AppearancePhonePage> {
           ],
         ),
       ),
-      _box(const AppIconSetting()),
+      // App icon setting removed for Pixel Player.
       _header(l10n.sectionLanguage),
       _box(
         SettingsGroup(

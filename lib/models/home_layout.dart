@@ -57,17 +57,19 @@ enum HomeSection {
     bool desktop = false,
     bool ios = false,
   }) => switch (this) {
-    // A DAC or exclusive output plays only through the app's own player,
-    // and iOS has neither.
-    hiRes => player && !ios,
-    downloads => !player,
+    // Hidden in offline Pixel Player Edit Home.
+    hiRes ||
+    downloads ||
+    spokenContinue ||
+    newEpisodes ||
+    stations ||
+    shortcuts ||
+    unfinished ||
+    newReleases ||
+    link => false,
     topPicks => mornye,
     recentlyPlayed => mornye && player,
     continueListening || quickPlay => player,
-    // They are the Radio tab's shelves: without the tab, Home has none.
-    spokenContinue || newEpisodes || stations => player && radio,
-    shortcuts => !mornye,
-    // Material phones and tablets show the pins among the Shortcuts.
     pins => mornye || desktop,
     mixes => !mornye && player,
     _ => true,

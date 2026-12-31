@@ -290,12 +290,14 @@ class PlayerPlaybackControls extends ConsumerWidget {
         : compact
         ? (isPlaying ? 44.0 : 40.0)
         : (isPlaying ? 60.0 : 54.0);
-    // The desktop times are faint, white at 31% in the reference app.
+    // Minutes use Google Sans Flex and themed song palette color (Pixel Player style).
     final timeStyle = Theme.of(context).textTheme.bodySmall?.copyWith(
-      fontSize: desktopMornye ? 10 : null,
+      fontFamily: 'Google Sans Flex',
+      fontWeight: FontWeight.w600,
+      fontSize: desktopMornye ? 10 : 12,
       color: desktopMornye
           ? colorScheme.onSurface.withValues(alpha: 0.31)
-          : colorScheme.onSurfaceVariant,
+          : Color.lerp(colorScheme.onSurfaceVariant, colorScheme.primary, 0.45),
     );
     // Time runs left to right in every language: the timeline and the
     // transport keep their order in right-to-left layouts, as Material and
@@ -359,11 +361,14 @@ class PlayerPlaybackControls extends ConsumerWidget {
                         ),
                       ),
                     ),
-                    if (!mornye) const SizedBox(height: 4),
-                    // Mornye sets the times and the pill between them
-                    // close under the track, inside its touch band.
+                    if (!mornye) const SizedBox(height: 0),
+                    // Pull timers and quality pill closer up under the seek track
+                    // (matching Pixel Player's spacing).
                     Transform.translate(
-                      offset: Offset(0, mornye ? -mornyeTimelineLineLift : 0),
+                      offset: Offset(
+                        0,
+                        mornye ? -mornyeTimelineLineLift : -6,
+                      ),
                       child: Padding(
                         padding: EdgeInsets.symmetric(
                           horizontal: edgeAligned
@@ -1162,7 +1167,7 @@ class _QualityBadge extends ConsumerWidget {
         .map((p) => p.trim())
         .where((p) => p.isNotEmpty)
         .toList();
-    final contentColor = colorScheme.onSurface.withValues(alpha: 0.96);
+    final contentColor = colorScheme.onSecondaryContainer;
     final pill = AnimatedSize(
       duration: const Duration(milliseconds: 350),
       curve: Curves.fastOutSlowIn,
@@ -1172,7 +1177,9 @@ class _QualityBadge extends ConsumerWidget {
           vertical: plain ? 0 : 3,
         ),
         decoration: BoxDecoration(
-          color: plain ? null : colorScheme.onSurface.withValues(alpha: 0.14),
+          color: plain
+              ? null
+              : colorScheme.secondaryContainer.withValues(alpha: 0.85),
           borderRadius: BorderRadius.circular(999),
         ),
         child: Directionality(
@@ -1280,8 +1287,9 @@ class _RollingQualityPart extends StatelessWidget {
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
           style: Theme.of(context).textTheme.labelSmall?.copyWith(
+            fontFamily: 'Google Sans Flex',
             fontSize: fontSize,
-            fontWeight: FontWeight.w500,
+            fontWeight: FontWeight.w600,
             color: color,
           ),
         ),

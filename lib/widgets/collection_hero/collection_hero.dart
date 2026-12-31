@@ -459,10 +459,10 @@ class _CollectionHeroState extends State<CollectionHero>
                             gradient: LinearGradient(
                               begin: Alignment.topCenter,
                               end: Alignment.bottomCenter,
-                              stops: const [0.35, 0.78, 1.0],
+                              stops: const [0.22, 0.66, 0.96],
                               colors: [
                                 Colors.transparent,
-                                scheme.surface.withValues(alpha: 0.72),
+                                scheme.surface.withValues(alpha: 0.78),
                                 scheme.surface,
                               ],
                             ),

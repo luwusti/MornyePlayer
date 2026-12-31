@@ -1665,9 +1665,8 @@ class _HomeTabState extends ConsumerState<HomeTab>
       title: widget.mode == HomeTabMode.search
           ? context.l10n.mornyeSearch
           : greeting ?? context.l10n.homeTitle,
-      // A phone's Home starts with the app's mark, which turns into the
-      // tab's name in the bar once the greeting has scrolled away.
-      markTitle: greeting == null ? null : context.l10n.homeTitle,
+      // Pixel Player: no brand mark on Home; keep only the profile photo.
+      markTitle: null,
       // Mornye on Home and on Search, so the profile keeps its place from tab
       // to tab; Material on Home while Settings has no tab. The desktop
       // sidebar's account row already opens the profile.

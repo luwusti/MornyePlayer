@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="ic_launcher_background">#1E4E4F</color>
+    <color name="ic_launcher_background">#E8EDFF</color>
     <color name="shortcut_background">#D3ECEC</color>
     <color name="shortcut_mark">#1E4E4F</color>
     <!-- Material 3 baseline roles for launcher widgets without dynamic color. -->

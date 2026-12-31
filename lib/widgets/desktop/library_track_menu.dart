@@ -12,8 +12,15 @@ import 'package:mornye/models/album_track_time.dart';
 import 'package:mornye/models/unified_library_item.dart';
 import 'package:mornye/providers/library_collections_provider.dart';
 import 'package:mornye/providers/music_player_provider.dart';
+import 'package:mornye/screens/downloaded_album_screen.dart';
+import 'package:mornye/screens/local_album_screen.dart';
 import 'package:mornye/screens/lyrics_share_screen.dart';
 import 'package:mornye/screens/track_metadata_screen.dart';
+import 'package:mornye/services/library_database.dart';
+import 'package:mornye/services/lyrics_sidecar.dart';
+import 'package:mornye/services/platform_bridge.dart';
+import 'package:mornye/utils/lyrics_parser.dart';
+import 'package:mornye/models/local_library_item.dart';
 import 'package:mornye/theme/mornye_theme.dart';
 import 'package:mornye/utils/file_access.dart'
     show isContentUri, stripCueTrackSuffix;
@@ -111,21 +118,6 @@ List<List<ContextMenuAction>> libraryTrackMenuGroups(
           },
         ),
         ContextMenuAction(
-          icon: Icons.ios_share,
-          label: l10n.trackMetadataShare,
-          kind: MenuKind.share,
-          hosted: true,
-          onSelected: () async {
-            onDone();
-            final track = items.single.toTrack();
-            await showSongShare(
-              root,
-              title: track.name,
-              artist: track.artistName,
-            );
-          },
-        ),
-        ContextMenuAction(
           icon: Icons.album_outlined,
           label: l10n.homeGoToAlbum,
           kind: MenuKind.album,
@@ -135,7 +127,7 @@ List<List<ContextMenuAction>> libraryTrackMenuGroups(
               : l10n.trackAlbum,
           onSelected: () {
             onDone();
-            navigateToTrackAlbum(root, items.single.toTrack());
+            _openLocalAlbumForItem(root, items.single);
           },
         ),
         if (onOpenDetails != null)
@@ -176,19 +168,88 @@ List<List<ContextMenuAction>> libraryTrackMenuGroups(
   ];
 }
 
+Future<void> _openLocalAlbumForItem(
+  BuildContext context,
+  UnifiedLibraryItem item,
+) async {
+  final albumName = item.albumName.trim();
+  if (albumName.isEmpty) {
+    showAppSnackBar(
+      context,
+      content: Text(context.l10n.snackbarAlbumInfoUnavailable),
+    );
+    return;
+  }
+  final artistName =
+      (item.localItem?.albumArtist?.trim().isNotEmpty == true
+              ? item.localItem!.albumArtist!
+              : item.historyItem?.albumArtist?.trim().isNotEmpty == true
+              ? item.historyItem!.albumArtist!
+              : item.artistName)
+          .trim();
+  if (item.localItem != null) {
+    final local = item.localItem!;
+    final albumKey = LibraryDatabase.albumKeyFor(
+      albumName,
+      local.albumArtist,
+      local.artistName,
+    );
+    await Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => LocalAlbumScreen(
+          albumName: albumName,
+          artistName: artistName,
+          coverPath: local.coverPath,
+          tracks: const [],
+          loadTracks: () async {
+            var rows = albumKey.isNotEmpty
+                ? await LibraryDatabase.instance.getQueueLocalAlbumTracksByKey(
+                    albumKey,
+                  )
+                : await LibraryDatabase.instance.getQueueLocalAlbumTracks(
+                    albumName,
+                    artistName,
+                  );
+            if (rows.isEmpty) {
+              rows = await LibraryDatabase.instance.getQueueLocalAlbumTracks(
+                albumName,
+                artistName,
+              );
+            }
+            return rows.map(LocalLibraryItem.fromJson).toList(growable: false);
+          },
+        ),
+      ),
+    );
+    return;
+  }
+  await Navigator.of(context).push(
+    MaterialPageRoute<void>(
+      builder: (_) => DownloadedAlbumScreen(
+        albumName: albumName,
+        artistName: artistName,
+        coverUrl: item.coverUrl,
+        sampleFile: item.filePath,
+      ),
+    ),
+  );
+}
+
 Future<void> _shareLibraryItemLyrics(
   BuildContext context,
   UnifiedLibraryItem item,
 ) async {
   final cover = _coverOf(item);
+  final path = item.filePath;
   final mediaItem = MediaItem(
-    id: item.filePath.isNotEmpty ? item.filePath : item.id,
+    id: path.isNotEmpty ? path : item.id,
     title: item.trackName,
     artist: item.artistName,
     album: item.albumName,
     artUri: cover != null && cover.isNotEmpty ? Uri.tryParse(cover) : null,
-    extras: {'path': item.filePath},
+    extras: {'path': path, 'filePath': path, 'source': path},
   );
+  ParsedLyrics parsed = ParsedLyrics.empty;
   final controller = PlayerMetadataController();
   try {
     await controller.load(mediaItem, inspectUnresolvedContentUri: true);
@@ -207,22 +268,36 @@ Future<void> _shareLibraryItemLyrics(
         onTimeout: () => controller.removeListener(listener),
       );
     }
-    if (!context.mounted) return;
-    if (controller.lyrics.isEmpty) {
-      showAppSnackBar(
-        context,
-        content: Text(context.l10n.nowPlayingNoLyrics),
-      );
-      return;
-    }
-    await openLyricsShare(
-      context,
-      mediaItem: mediaItem,
-      lyrics: controller.lyrics,
-    );
+    parsed = controller.lyrics;
   } finally {
     controller.dispose();
   }
+  // Fallback: directly read .lrc sidecar or embedded file metadata if needed.
+  if (parsed.isEmpty && path.isNotEmpty) {
+    try {
+      final sidecarRaw = await const LyricsSidecarStore(
+        extension: lrcExtension,
+      ).read(path);
+      if (sidecarRaw != null && sidecarRaw.trim().isNotEmpty) {
+        parsed = await LyricsParser.parseAsyncNative(sidecarRaw);
+      }
+    } catch (_) {}
+  }
+  if (parsed.isEmpty && path.isNotEmpty) {
+    try {
+      final meta = await PlatformBridge.readFileMetadata(path);
+      final raw = meta['lyrics']?.toString() ?? '';
+      if (raw.trim().isNotEmpty) {
+        parsed = await LyricsParser.parseAsyncNative(raw);
+      }
+    } catch (_) {}
+  }
+  if (!context.mounted) return;
+  if (parsed.isEmpty) {
+    showAppSnackBar(context, content: Text(context.l10n.nowPlayingNoLyrics));
+    return;
+  }
+  await openLyricsShare(context, mediaItem: mediaItem, lyrics: parsed);
 }
 
 /// Runs [action] and then [onDone], which ends the selection. A menu the

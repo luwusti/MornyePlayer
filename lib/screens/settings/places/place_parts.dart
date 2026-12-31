@@ -65,14 +65,18 @@ List<SettingsPart> settingsPlaceParts(
   return [
     for (final part in place.parts)
       if (switch (part) {
+        SettingsPart.devices ||
+        SettingsPart.spoken ||
+        SettingsPart.quality ||
+        SettingsPart.extensions ||
+        SettingsPart.backup ||
+        SettingsPart.network => false,
         SettingsPart.output => builtInPlayer && playbackHasOutput,
-        SettingsPart.devices => linked(),
         SettingsPart.lock => builtInPlayer && hasLockPlayer,
         SettingsPart.player ||
         SettingsPart.sound ||
         SettingsPart.upNext ||
         SettingsPart.reading ||
-        SettingsPart.spoken ||
         SettingsPart.accounts => builtInPlayer,
         _ => true,
       })

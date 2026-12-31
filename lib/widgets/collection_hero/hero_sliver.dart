@@ -503,14 +503,17 @@ class RenderHeroSliver extends RenderSliver
           : text;
       return;
     }
+    final isCoverHero = m.over && _kind == HeroPictureKind.cover;
     final beside = buttons.isEmpty ? 0.0 : buttons.width + (m.over ? 24 : 16);
     final details = _part(HeroSlot.details);
-    _stacked = false;
+    _stacked = isCoverHero;
     if (details != null) {
       final narrow = math.max(0.0, m.textWidth - beside);
       // Asked, not laid out twice: a size that eases in there would start
       // over in every frame.
-      if (!m.over && details.getMaxIntrinsicWidth(double.infinity) > narrow) {
+      if (!isCoverHero &&
+          !m.over &&
+          details.getMaxIntrinsicWidth(double.infinity) > narrow) {
         // One more line beside the buttons reads better than a row for them.
         // Without one the line would be cut.
         final text = details.getMaxIntrinsicHeight(narrow);
@@ -538,16 +541,23 @@ class RenderHeroSliver extends RenderSliver
     final double extent;
     switch (m.form) {
       case CollectionForm.over:
-        // The button hangs below a cover: a title that reaches it starts
-        // under it.
-        final reaches =
-            _kind == HeroPictureKind.cover &&
-            _part(HeroSlot.main) != null &&
-            m.textStart + title.width >
-                _mainRest.dx - m.buttonRadius(_kind) - 8;
-        _titleTop = _foot + (reaches ? _buttonDrop + 2 : 12);
-        _rowTop = _titleTop + title.height + 6;
-        extent = _rowTop + _rowHeight + 16;
+        if (_kind == HeroPictureKind.cover) {
+          // Lift title + artist pill into the cover's lower gradient fade
+          // (matching Pixel Player's centered album/song hero layout).
+          _titleTop = math.max(m.barBottom + 12, _foot - 52);
+          _rowTop = _titleTop + title.height + 8;
+          extent = _rowTop + _rowHeight + 16;
+        } else {
+          // The button hangs below a cover: a title that reaches it starts
+          // under it.
+          final reaches =
+              _part(HeroSlot.main) != null &&
+              m.textStart + title.width >
+                  _mainRest.dx - m.buttonRadius(_kind) - 8;
+          _titleTop = _foot + (reaches ? _buttonDrop + 2 : 12);
+          _rowTop = _titleTop + title.height + 6;
+          extent = _rowTop + _rowHeight + 16;
+        }
       case CollectionForm.side:
         _rowTop = _foot - 13 - _rowHeight;
         _titleTop = _rowTop - 12 - title.height;
@@ -641,13 +651,12 @@ class RenderHeroSliver extends RenderSliver
       _dataOf(figure).opacity = clear(_figureTop);
     }
     if (_part(HeroSlot.row) case final row?) {
-      _put(
-        row,
-        _stacked
-            ? aside
-            : m.textStart + m.textWidth + (m.over ? 4 : 0) - row.size.width,
-        _buttonsTop + scrolled,
-      );
+      final rowX = _stacked
+          ? (m.over && _kind == HeroPictureKind.cover
+              ? (_width - row.size.width) / 2
+              : aside)
+          : m.textStart + m.textWidth + (m.over ? 4 : 0) - row.size.width;
+      _put(row, rowX, _buttonsTop + scrolled);
       _dataOf(row).opacity = clear(_buttonsTop);
     }
     if (_part(HeroSlot.leading) case final leading?) {

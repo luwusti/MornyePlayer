@@ -998,20 +998,20 @@ class LockPlayerScene {
           ),
         )
         ..drawImageRect(
-          cover.window,
-          lockCoverSquare(cover.window),
+          cover.picture,
+          lockCoverSquare(cover.picture),
           Rect.fromCenter(
             center: center.translate(x, 0),
             width: side,
             height: side,
           ),
           Paint()
-            ..filterQuality = FilterQuality.medium
+            ..filterQuality = FilterQuality.high
             ..color = Color.fromRGBO(
               0,
               0,
               0,
-              alpha * _stops[place]!.shown.value.clamp(0.0, 1.0),
+              0.78 * alpha * _stops[place]!.shown.value.clamp(0.0, 1.0),
             ),
         )
         ..restore();

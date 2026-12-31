@@ -385,21 +385,13 @@ extension _QueueTabCovers on _QueueTabState {
             onOpen: playlists.open,
           );
     final tools = [
-      if (shuffles && mode != 'all')
+      if (sortable && (tracks || mode == 'albums')) _viewTool(context, viewMode),
+      if (sortable)
         ToolButton(
-          icon: const AppIcon(Icons.shuffle),
-          tooltip: l10n.actionShuffle,
-          // The songs loaded by then, as the tools do not wait for them.
-          onPressed: (_) {
-            final (:songs, :total) = _openSongs;
-            _shuffleLibrarySongs(
-              songs,
-              complete: total > 0 && songs.length >= total,
-            );
-          },
+          icon: const AppIcon(Icons.sort_rounded),
+          tooltip: l10n.libraryFilterSort,
+          onPressed: (button) => _showSortSheet(context, anchor: button),
         ),
-      if (sortable) _filterTool(context, singles: mode == 'singles'),
-      if (sortable && tracks) _viewTool(context, viewMode),
       if (mode == 'playlists') ...[
         ?playlists?.edit,
         ToolButton(
@@ -409,12 +401,22 @@ extension _QueueTabCovers on _QueueTabState {
         ),
       ],
     ];
-    final songsStartActions = mode == 'all' && shuffles
+    final showShufflePill = mode != 'playlists' && hasSongs;
+    final scheme = Theme.of(context).colorScheme;
+    final songsStartActions = showShufflePill
         ? Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              ExpressiveButton(
-                tonal: true,
+              FilledButton.icon(
+                style: FilledButton.styleFrom(
+                  backgroundColor: scheme.primaryContainer,
+                  foregroundColor: scheme.onPrimaryContainer,
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 16,
+                    vertical: 10,
+                  ),
+                  shape: const StadiumBorder(),
+                ),
                 icon: const AppIcon(Icons.shuffle, size: 18),
                 onPressed: () {
                   final (:songs, :total) = _openSongs;
@@ -423,14 +425,20 @@ extension _QueueTabCovers on _QueueTabState {
                     complete: total > 0 && songs.length >= total,
                   );
                 },
-                child: Text(l10n.actionShuffle),
+                label: Text(l10n.actionShuffle),
               ),
-              const SizedBox(width: 6),
-              AppIconButton.filledTonal(
-                tooltip: 'Ir a la canción actual',
-                icon: const AppIcon(Icons.my_location_rounded, size: 18),
-                onPressed: _scrollToCurrentPlayingSong,
-              ),
+              if (mode == 'all') ...[
+                const SizedBox(width: 6),
+                AppIconButton.filledTonal(
+                  tooltip: 'Ir a la canción actual',
+                  style: IconButton.styleFrom(
+                    backgroundColor: scheme.secondaryContainer,
+                    foregroundColor: scheme.onSecondaryContainer,
+                  ),
+                  icon: const AppIcon(Icons.my_location_rounded, size: 18),
+                  onPressed: _scrollToCurrentPlayingSong,
+                ),
+              ],
             ],
           )
         : null;

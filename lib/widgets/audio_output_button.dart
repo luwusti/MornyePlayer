@@ -245,24 +245,7 @@ class _AudioOutputButtonState extends State<AudioOutputButton> {
               leading: Icon(castLive ? Icons.cast_connected : Icons.cast),
               onTap: () => SheetFlow.answer(context, _OutputChoice.cast),
             ),
-            if (split)
-              AppSheetOption(
-                key: const ValueKey('audio-output-cast-other'),
-                title: Text(
-                  otherLive
-                      ? output.deviceName ?? l10n.audioOutputCastOther
-                      : l10n.audioOutputCastOther,
-                ),
-                subtitle: Text(
-                  l10n.audioOutputCastDescription(
-                    castKindNames(l10n, CastKind.others),
-                  ),
-                ),
-                leading: Icon(
-                  otherLive ? Icons.cast_connected : Icons.speaker_outlined,
-                ),
-                onTap: () => SheetFlow.answer(context, _OutputChoice.otherCast),
-              ),
+            // Removed "Other TVs and speakers" option for Pixel Player.
             // The paired computer, which can play in this phone's place.
             if (client != null)
               AppSheetOption(

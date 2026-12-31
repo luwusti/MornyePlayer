@@ -316,16 +316,46 @@ class MaterialPlayerLayout extends StatelessWidget {
                   MediaQuery.sizeOf(context),
                   userScale: AdaptiveUiScale.userOf(context),
                 ),
-                area.maxWidth - 28,
+                area.maxWidth - 20,
               );
-              final side = math.max(0.0, math.min(width, area.maxHeight - 8));
+              final side = math.max(0.0, math.min(width, area.maxHeight - 4));
+              final queue = ref.watch(playQueueProvider).value ?? const [];
+              final qIdx = ref.watch(currentQueueIndexProvider);
+              final prevItem =
+                  (qIdx > 0 && qIdx - 1 < queue.length) ? queue[qIdx - 1] : null;
+              final nextItem =
+                  (qIdx >= 0 && qIdx + 1 < queue.length) ? queue[qIdx + 1] : null;
+              Widget neighborCover(MediaItem? item) {
+                if (item == null) return const SizedBox.shrink();
+                return SizedBox.square(
+                  dimension: side * scale,
+                  child: ClipRRect(
+                    borderRadius: BorderRadius.circular(24),
+                    child: PlayerArtwork(
+                      artUri: item.artUri?.toString(),
+                      colorScheme: colorScheme,
+                      cacheWidth: decodeWidth(side * scale),
+                      iconSize: 48,
+                      songFile: item.extras?['source']?.toString(),
+                    ),
+                  ),
+                );
+              }
               // Beside the lyrics the cover grows as the bars fold. Share
               // one decode at its widest size through the whole motion.
               return _ArtworkSwipeCarousel(
                 mediaId: mediaItem.id,
-                onNext: () => ref.read(musicPlayerControllerProvider).next(),
-                onPrevious: () =>
-                    ref.read(musicPlayerControllerProvider).previous(),
+                side: side * scale,
+                prevCover: prevItem != null ? neighborCover(prevItem) : null,
+                nextCover: nextItem != null ? neighborCover(nextItem) : null,
+                onNext: () {
+                  PlayerArtwork.suppressBlurBriefly();
+                  ref.read(musicPlayerControllerProvider).next();
+                },
+                onPrevious: () {
+                  PlayerArtwork.suppressBlurBriefly();
+                  ref.read(musicPlayerControllerProvider).previous();
+                },
                 child: artworkAt(
                   side * scale,
                   decodeSize: artworkBesideLyrics ? width * scale : null,
@@ -522,14 +552,35 @@ class MaterialPlayerLayout extends StatelessWidget {
                 hidden: immersive && showLyrics,
                 child: Padding(
                   padding: EdgeInsets.only(
-                    top: showLyrics ? 6 : titleGap,
-                    bottom: showLyrics ? 8 : 0,
+                    top: showLyrics ? 4 : titleGap,
+                    bottom: showLyrics ? 6 : 0,
                   ),
                   child: PlayerQueueSwipeRegion(
                     onOpenQueue: onOpenQueue,
-                    child: showLyrics
-                        ? lyricsBottomControls
-                        : (showVolume ? withVolume : withoutVolume),
+                    child: AnimatedSwitcher(
+                      duration: const Duration(milliseconds: 260),
+                      switchInCurve: Curves.easeOutCubic,
+                      switchOutCurve: Curves.easeInCubic,
+                      transitionBuilder: (child, anim) => FadeTransition(
+                        opacity: anim,
+                        child: SlideTransition(
+                          position: Tween<Offset>(
+                            begin: const Offset(0, 0.06),
+                            end: Offset.zero,
+                          ).animate(anim),
+                          child: child,
+                        ),
+                      ),
+                      child: showLyrics
+                          ? KeyedSubtree(
+                              key: const ValueKey('lyrics-bottom-controls'),
+                              child: lyricsBottomControls,
+                            )
+                          : KeyedSubtree(
+                              key: const ValueKey('player-bottom-controls'),
+                              child: showVolume ? withVolume : withoutVolume,
+                            ),
+                    ),
                   ),
                 ),
               ),
@@ -599,12 +650,19 @@ class MaterialPlayerLayout extends StatelessWidget {
     );
     final kind = mediaKindOf(mediaItem);
     final phone = materialPhonePlayer(context);
-    // A phone's artist line stays quiet under the bold title.
+    // A phone's artist line uses Google Sans Flex with the song's themed palette.
     final subtitleStyle =
         (phone
                 ? Theme.of(context).textTheme.bodyLarge
                 : Theme.of(context).textTheme.titleMedium)
-            ?.copyWith(color: colorScheme.onSurfaceVariant);
+            ?.copyWith(
+              fontFamily: 'Google Sans Flex',
+              color: Color.lerp(
+                colorScheme.onSurfaceVariant,
+                colorScheme.primary,
+                0.35,
+              ),
+            );
     final titleSize = MediaQuery.textScalerOf(context).scale(
       (compact
                   ? Theme.of(context).textTheme.titleLarge
@@ -629,18 +687,17 @@ class MaterialPlayerLayout extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              // A skip the app started crossfades in place. When the next
-              // title takes another number of lines, the block resizes
-              // on the slow spatial spring as the old title leaves.
-              _resized(
-                titleResize,
-                QueuedTrackCrossfade(
-                  trackKey: mediaItem.id,
-                  alignment: AlignmentDirectional.topStart,
-                  child: Row(
-                    crossAxisAlignment: CrossAxisAlignment.end,
-                    children: [
-                      Expanded(
+              // Keep the lyrics button anchored outside QueuedTrackCrossfade so
+              // only the song title & artist animate on track change.
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.end,
+                children: [
+                  Expanded(
+                    child: _resized(
+                      titleResize,
+                      QueuedTrackCrossfade(
+                        trackKey: mediaItem.id,
+                        alignment: AlignmentDirectional.topStart,
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           mainAxisSize: MainAxisSize.min,
@@ -648,9 +705,8 @@ class MaterialPlayerLayout extends StatelessWidget {
                             UpNextPart(
                               role: UpNextPartRole.title,
                               fontSize: titleSize,
-                              child: PlayerMetadataTitle(
-                                mediaItem: mediaItem,
-                                metadata: metadata,
+                              child: _PlayerMarqueeTitle(
+                                text: mediaItem.title,
                                 style:
                                     (compact
                                             ? Theme.of(
@@ -664,8 +720,6 @@ class MaterialPlayerLayout extends StatelessWidget {
                                           color: colorScheme.onSurface,
                                           height: 1.15,
                                         ),
-                                textAlign: TextAlign.start,
-                                maxLines: compact ? 1 : 2,
                               ),
                             ),
                             SizedBox(height: compact ? 2 : 2),
@@ -703,35 +757,35 @@ class MaterialPlayerLayout extends StatelessWidget {
                           ],
                         ),
                       ),
-                      if (kind.isSong && !compact && onOpenLyrics != null) ...[
-                        const SizedBox(width: 12),
-                        Material(
-                          color: showLyrics
-                              ? colorScheme.primaryContainer
-                              : playerControlFill(colorScheme),
-                          borderRadius: BorderRadius.circular(16),
-                          child: InkWell(
-                            borderRadius: BorderRadius.circular(16),
-                            onTap: onOpenLyrics,
-                            child: Padding(
-                              padding: const EdgeInsets.all(10),
-                              child: Icon(
-                                showLyrics
-                                    ? Icons.lyrics
-                                    : Icons.lyrics_outlined,
-                                size: 22,
-                                color: showLyrics
-                                    ? colorScheme.onPrimaryContainer
-                                    : colorScheme.onSurfaceVariant,
-                              ),
-                            ),
+                      fontSize: titleSize,
+                    ),
+                  ),
+                  if (kind.isSong && !compact && onOpenLyrics != null) ...[
+                    const SizedBox(width: 12),
+                    Material(
+                      color: showLyrics
+                          ? colorScheme.primaryContainer
+                          : colorScheme.secondaryContainer,
+                      borderRadius: BorderRadius.circular(16),
+                      child: InkWell(
+                        borderRadius: BorderRadius.circular(16),
+                        onTap: onOpenLyrics,
+                        child: Padding(
+                          padding: const EdgeInsets.all(10),
+                          child: Icon(
+                            showLyrics
+                                ? Icons.lyrics
+                                : Icons.lyrics_outlined,
+                            size: 22,
+                            color: showLyrics
+                                ? colorScheme.onPrimaryContainer
+                                : colorScheme.onSecondaryContainer,
                           ),
                         ),
-                      ],
-                    ],
-                  ),
-                ),
-                fontSize: titleSize,
+                      ),
+                    ),
+                  ],
+                ],
               ),
               if (kind.isSpoken)
                 _band(
@@ -905,16 +959,23 @@ class _PlayerPanelsState extends State<_PlayerPanels>
 }
 
 /// Horizontal swipe on the player artwork to skip to next/previous track,
-/// Pixel Player style.
+/// Pixel Player carousel style (shows adjacent covers sliding 1:1 with finger,
+/// no blur on swipe).
 class _ArtworkSwipeCarousel extends StatefulWidget {
   const _ArtworkSwipeCarousel({
     required this.mediaId,
+    required this.side,
     required this.onNext,
     required this.onPrevious,
     required this.child,
+    this.prevCover,
+    this.nextCover,
   });
 
   final String mediaId;
+  final double side;
+  final Widget? prevCover;
+  final Widget? nextCover;
   final VoidCallback onNext;
   final VoidCallback onPrevious;
   final Widget child;
@@ -925,8 +986,11 @@ class _ArtworkSwipeCarousel extends StatefulWidget {
 
 class _ArtworkSwipeCarouselState extends State<_ArtworkSwipeCarousel>
     with SingleTickerProviderStateMixin {
+  static const _gap = 14.0;
   late final _controller = AnimationController.unbounded(vsync: this);
   double _drag = 0;
+
+  double get _step => math.max(120.0, widget.side + _gap);
 
   @override
   void didUpdateWidget(_ArtworkSwipeCarousel oldWidget) {
@@ -944,17 +1008,52 @@ class _ArtworkSwipeCarouselState extends State<_ArtworkSwipeCarousel>
   }
 
   void _onDragUpdate(DragUpdateDetails details) {
-    _drag += details.primaryDelta ?? 0;
-    _controller.value = _drag.clamp(-140.0, 140.0);
+    final delta = details.primaryDelta ?? 0;
+    final nextDrag = _drag + delta;
+    final hasLeft = widget.prevCover != null;
+    final hasRight = widget.nextCover != null;
+    // Resist pulling past edges when there is no neighbor.
+    if (nextDrag > 0 && !hasLeft) {
+      _drag += delta * 0.28;
+    } else if (nextDrag < 0 && !hasRight) {
+      _drag += delta * 0.28;
+    } else {
+      _drag = nextDrag;
+    }
+    _controller.value = _drag.clamp(-_step, _step);
   }
 
   void _onDragEnd(DragEndDetails details) {
     final velocity = details.primaryVelocity ?? 0;
     final offset = _controller.value;
-    if (offset < -52 || velocity < -450) {
-      widget.onNext();
-    } else if (offset > 52 || velocity > 450) {
-      widget.onPrevious();
+    final threshold = widget.side * 0.22;
+    if ((offset < -threshold || velocity < -420) && widget.nextCover != null) {
+      _drag = 0;
+      _controller
+          .animateTo(
+            -_step,
+            duration: const Duration(milliseconds: 220),
+            curve: Curves.easeOutCubic,
+          )
+          .whenComplete(() {
+            if (!mounted) return;
+            widget.onNext();
+          });
+      return;
+    }
+    if ((offset > threshold || velocity > 420) && widget.prevCover != null) {
+      _drag = 0;
+      _controller
+          .animateTo(
+            _step,
+            duration: const Duration(milliseconds: 220),
+            curve: Curves.easeOutCubic,
+          )
+          .whenComplete(() {
+            if (!mounted) return;
+            widget.onPrevious();
+          });
+      return;
     }
     _drag = 0;
     _controller.animateTo(
@@ -984,13 +1083,130 @@ class _ArtworkSwipeCarouselState extends State<_ArtworkSwipeCarousel>
       child: widget.child,
       builder: (context, child) {
         final dx = _controller.value;
-        final progress = (dx.abs() / 140.0).clamp(0.0, 1.0);
-        final scale = 1.0 - progress * 0.05;
-        return Transform.translate(
-          offset: Offset(dx * 0.65, 0),
-          child: Transform.scale(scale: scale, child: child),
+        if (dx.abs() < 0.5) return child!;
+        return Stack(
+          alignment: Alignment.center,
+          clipBehavior: Clip.none,
+          children: [
+            if (dx > 0 && widget.prevCover != null)
+              Transform.translate(
+                offset: Offset(dx - _step, 0),
+                child: widget.prevCover!,
+              ),
+            if (dx < 0 && widget.nextCover != null)
+              Transform.translate(
+                offset: Offset(dx + _step, 0),
+                child: widget.nextCover!,
+              ),
+            Transform.translate(
+              offset: Offset(dx, 0),
+              child: child,
+            ),
+          ],
         );
       },
     ),
   );
+}
+
+/// Single-line song title that fades smoothly to opacity 0 on its right edge
+/// before the lyrics button and scrolls slowly when overflowing.
+class _PlayerMarqueeTitle extends StatefulWidget {
+  const _PlayerMarqueeTitle({required this.text, required this.style});
+
+  final String text;
+  final TextStyle? style;
+
+  @override
+  State<_PlayerMarqueeTitle> createState() => _PlayerMarqueeTitleState();
+}
+
+class _PlayerMarqueeTitleState extends State<_PlayerMarqueeTitle> {
+  final _scrollController = ScrollController();
+  bool _overflows = false;
+  int _cycle = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) => _schedule());
+  }
+
+  @override
+  void didUpdateWidget(_PlayerMarqueeTitle oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.text != widget.text) {
+      _cycle++;
+      if (_scrollController.hasClients) _scrollController.jumpTo(0);
+      WidgetsBinding.instance.addPostFrameCallback((_) => _schedule());
+    }
+  }
+
+  @override
+  void dispose() {
+    _cycle++;
+    _scrollController.dispose();
+    super.dispose();
+  }
+
+  Future<void> _schedule() async {
+    final token = ++_cycle;
+    while (mounted && token == _cycle) {
+      if (!_scrollController.hasClients) return;
+      final maxExtent = _scrollController.position.maxScrollExtent;
+      final overflows = maxExtent > 2.0;
+      if (overflows != _overflows && mounted) {
+        setState(() => _overflows = overflows);
+      }
+      if (!overflows) return;
+      await Future<void>.delayed(const Duration(milliseconds: 2200));
+      if (!mounted || token != _cycle || !_scrollController.hasClients) return;
+      // Slow, gentle scroll (~26 px/sec).
+      final ms = ((maxExtent / 26.0) * 1000).round().clamp(1600, 14000);
+      await _scrollController.animateTo(
+        maxExtent,
+        duration: Duration(milliseconds: ms),
+        curve: Curves.linear,
+      );
+      if (!mounted || token != _cycle || !_scrollController.hasClients) return;
+      await Future<void>.delayed(const Duration(milliseconds: 1600));
+      if (!mounted || token != _cycle || !_scrollController.hasClients) return;
+      await _scrollController.animateTo(
+        0,
+        duration: const Duration(milliseconds: 650),
+        curve: Curves.easeOutCubic,
+      );
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final text = Text(
+      widget.text,
+      style: widget.style,
+      maxLines: 1,
+      softWrap: false,
+      overflow: TextOverflow.visible,
+    );
+    return ShaderMask(
+      shaderCallback: (bounds) => LinearGradient(
+        begin: Alignment.centerLeft,
+        end: Alignment.centerRight,
+        colors: _overflows
+            ? const [Colors.white, Colors.white, Colors.transparent]
+            : const [Colors.white, Colors.white, Colors.white],
+        stops: const [0.0, 0.84, 1.0],
+      ).createShader(bounds),
+      blendMode: BlendMode.dstIn,
+      child: SingleChildScrollView(
+        controller: _scrollController,
+        scrollDirection: Axis.horizontal,
+        physics: const NeverScrollableScrollPhysics(),
+        child: Padding(
+          padding: const EdgeInsets.only(right: 18),
+          child: text,
+        ),
+      ),
+    );
+  }
 }

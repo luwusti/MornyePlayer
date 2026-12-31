@@ -21,6 +21,26 @@ class PlayerArtwork extends StatelessWidget {
 
   static const _grownFrom = 0.94;
 
+  static DateTime? _suppressBlurUntil;
+
+  /// Suppresses the 0.8s artwork blur-zoom transition briefly (e.g. when the
+  /// user swipes the cover carousel horizontally, Pixel Player style).
+  static void suppressBlurBriefly([
+    Duration duration = const Duration(milliseconds: 1200),
+  ]) {
+    _suppressBlurUntil = DateTime.now().add(duration);
+  }
+
+  static bool get isBlurSuppressed {
+    final until = _suppressBlurUntil;
+    if (until == null) return false;
+    if (DateTime.now().isAfter(until)) {
+      _suppressBlurUntil = null;
+      return false;
+    }
+    return true;
+  }
+
   /// An HTTP(S) URL, file URI, absolute local artwork path, or `network://`
   /// cover reference.
   final String? artUri;
@@ -439,7 +459,13 @@ class _ArtworkCrossfadeState extends State<_ArtworkCrossfade>
         ..clear()
         ..add(base);
     }
-    _layers.add(_ArtworkLayer(widget.artUri, _opacity(0), swaps: !_onScreen));
+    _layers.add(
+      _ArtworkLayer(
+        widget.artUri,
+        _opacity(0),
+        swaps: !_onScreen || PlayerArtwork.isBlurSuppressed,
+      ),
+    );
     _showWhenUnavailable(_current);
   }
 

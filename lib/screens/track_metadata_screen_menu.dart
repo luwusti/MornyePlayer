@@ -140,15 +140,6 @@ extension _TrackMetadataMenu on _TrackMetadataScreenState {
             hosted: action.hosted,
             onTap: send,
           ),
-      if (deviceTransferAction(screenContext, uploadItems) case final transfer?)
-        _MetadataOption(
-          icon: transfer.icon,
-          label: transfer.label,
-          group: _MenuGroup.send,
-          kind: MenuKind.send,
-          hosted: transfer.hosted,
-          onTap: transfer.onSelected!,
-        ),
       if (networkUploadOffered(
         ref.read(networkUploadConnectionsProvider).value,
         uploadItems,
@@ -182,14 +173,6 @@ extension _TrackMetadataMenu on _TrackMetadataScreenState {
         onTap: () =>
             navigateToArtistCredits(screenContext, artistNames: artistName),
       ),
-      _MetadataOption(
-        icon: Icons.copy_outlined,
-        label: l10n.trackCopyFilePath,
-        dividerAbove: _fileExists,
-        group: _MenuGroup.copy,
-        kind: MenuKind.copy,
-        onTap: () => _copyToClipboard(screenContext, cleanFilePath),
-      ),
       if (_fileExists && canRevealInFileManager(cleanFilePath))
         _MetadataOption(
           icon: revealInFileManagerIcon,
@@ -197,14 +180,6 @@ extension _TrackMetadataMenu on _TrackMetadataScreenState {
           group: _MenuGroup.go,
           onTap: () => revealWithFeedback(screenContext, cleanFilePath),
         ),
-      _MetadataOption(
-        icon: Icons.copy_all_rounded,
-        label: l10n.trackOptionCopyTrackAndArtist,
-        group: _MenuGroup.copy,
-        kind: MenuKind.copy,
-        onTap: () =>
-            _copyToClipboard(screenContext, '$trackName - $artistName'),
-      ),
       if (_canEditMetadataFile)
         _MetadataOption(
           icon: Icons.edit_outlined,
@@ -256,19 +231,6 @@ extension _TrackMetadataMenu on _TrackMetadataScreenState {
           kind: MenuKind.hostedTool,
           onTap: _undoReEnrich,
         ),
-      if (canRedownload)
-        _MetadataOption(
-          icon: Icons.download_outlined,
-          label: l10n.trackRedownload,
-          group: _MenuGroup.files,
-          kind: MenuKind.hostedTool,
-          onTap: () => redownloadTrack(
-            screenContext,
-            ref,
-            redownloadSource,
-            sourceTrackId: _spotifyId,
-          ),
-        ),
       if (canEditFile && _isConvertibleFormat)
         _MetadataOption(
           icon: Icons.swap_horiz,
@@ -306,28 +268,6 @@ extension _TrackMetadataMenu on _TrackMetadataScreenState {
           group: _MenuGroup.files,
           kind: MenuKind.hostedTool,
           onTap: () => _showCueSplitSheet(screenContext),
-        ),
-      if (_spotifyId != null || (isrc?.isNotEmpty ?? false))
-        _MetadataOption(
-          icon: Icons.open_in_new,
-          label: l10n.trackOpenOn,
-          dividerAbove: true,
-          group: _MenuGroup.share,
-          kind: MenuKind.asks,
-          onTap: () => OpenOnPlatformSheet.show(
-            screenContext,
-            spotifyId: _spotifyId ?? '',
-            isrc: isrc ?? '',
-          ),
-        ),
-      if (!_isNetworkItem)
-        _MetadataOption(
-          icon: Icons.share_outlined,
-          label: l10n.trackMetadataShare,
-          dividerAbove: _spotifyId == null && !(isrc?.isNotEmpty ?? false),
-          group: _MenuGroup.share,
-          kind: MenuKind.share,
-          onTap: () => _shareFile(screenContext),
         ),
       if (downloadItem?.originFilePath != null)
         _MetadataOption(
@@ -628,24 +568,8 @@ extension _TrackMetadataMenu on _TrackMetadataScreenState {
               ),
             ],
           for (final group in _MenuGroup.values)
-            [
-              if (group == _MenuGroup.copy) ...[
-                copy(
-                  Icons.title_rounded,
-                  l10n.trackOptionCopyTrackName,
-                  trackName,
-                ),
-                copy(
-                  Icons.person_outline_rounded,
-                  l10n.trackOptionCopyArtist,
-                  artistName,
-                ),
-                if (album.isNotEmpty)
-                  copy(Icons.album_outlined, l10n.trackOptionCopyAlbum, album),
-                for (final option in of(group).reversed) row(option),
-              ] else
-                for (final option in of(group)) row(option),
-            ],
+            if (group != _MenuGroup.copy)
+              [for (final option in of(group)) row(option)],
         ],
       ),
     );

@@ -125,11 +125,7 @@ class TrackCardSegment extends InheritedWidget {
   static BorderRadius? radiusOf(BuildContext context) {
     final segment = _of(context);
     if (segment == null) return null;
-    return connectedRowRadius(
-      context,
-      first: segment.first,
-      last: segment.last,
-    );
+    return BorderRadius.circular(16);
   }
 
   /// Outer margin of the enclosing segment, or null outside a connected run.
@@ -139,9 +135,9 @@ class TrackCardSegment extends InheritedWidget {
     final tokens = context.tokens;
     return EdgeInsets.fromLTRB(
       tokens.gapLg,
-      segment.first ? tokens.gapXs : 1,
+      segment.first ? tokens.gapXs : 4,
       tokens.gapLg,
-      segment.last ? tokens.gapXs : 1,
+      segment.last ? tokens.gapXs : 4,
     );
   }
 

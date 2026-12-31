@@ -675,7 +675,6 @@ class _LibraryMixScreenState extends ConsumerState<LibraryMixScreen>
         : ref.watch(libraryArtistPictureProvider(artist));
     final wide = wideCollection(context);
     List<List<ContextMenuAction>> menu() => [
-      if (artist != null) [_artistPageAction(context, artist)],
       ..._moreMenuGroups(context),
       if (artist != null) artistPictureMenuActions(context, ref, artist),
     ];
@@ -801,13 +800,6 @@ class _LibraryMixScreenState extends ConsumerState<LibraryMixScreen>
                   onShuffle: _shuffle,
                   showShuffle: ref.watch(playerUiEnabledProvider),
                   onAddToPlaylist: () => _saveAsPlaylist(context),
-                  heroAction: artist == null
-                      ? null
-                      : HeroRowButton(
-                          icon: Icons.person_outline,
-                          label: l10n.libraryArtistPage,
-                          onPressed: () => _openArtistPage(context, artist),
-                        ),
                 );
               },
             ),

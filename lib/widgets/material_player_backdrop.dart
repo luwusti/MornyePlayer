@@ -112,9 +112,14 @@ class MaterialPlayerBackdrop extends StatelessWidget {
               gradient: LinearGradient(
                 begin: Alignment.topCenter,
                 end: Alignment.bottomCenter,
+                stops: const [0.0, 0.55, 1.0],
                 colors: [
                   Color.alphaBlend(
-                    colorScheme.primaryContainer.withValues(alpha: 0.28),
+                    colorScheme.primaryContainer.withValues(alpha: 0.58),
+                    colorScheme.surface,
+                  ),
+                  Color.alphaBlend(
+                    colorScheme.secondaryContainer.withValues(alpha: 0.28),
                     colorScheme.surface,
                   ),
                   colorScheme.surface,

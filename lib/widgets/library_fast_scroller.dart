@@ -213,9 +213,8 @@ class _LibraryFastScrollerState extends State<LibraryFastScroller> {
     final acceleration =
         Curves.easeIn.transform(((speed - 240) / 720).clamp(0.0, 1.0)) *
         ((_dragTravel - 24) / 96).clamp(0.0, 1.0);
-    final scale = isDesktopPlatform
-        ? coarse
-        : fine + (coarse - fine) * acceleration;
+    // Follow the finger 1:1 across the entire list (Pixel Player style).
+    final scale = coarse;
     // Several moves can arrive between frames. Apply speed and bounds to
     // each one so a reversal at either edge still moves the thumb back.
     _dragTarget = ((_dragTarget ?? position.pixels) + dy * scale).clamp(

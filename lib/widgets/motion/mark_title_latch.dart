@@ -286,15 +286,7 @@ class RenderMarkTitle extends RenderProxyBox {
     final scale = 1 - (1 - leavingScale) * t;
     final markLeft = rtl ? startX - width * scale : startX;
     final markTop = middle - height * scale / 2;
-    if (_mark && markAlpha > 0) {
-      _paintPixelPlayerMark(
-        context.canvas,
-        offset + Offset(markLeft, markTop),
-        height * scale,
-        color.withValues(alpha: color.a * markAlpha),
-        blurSigma: sigma * 1.5 * t,
-      );
-    }
+    // Pixel Player: brand mark hidden on Home; keep only the title fade.
 
     // The word comes into focus in the same place.
     if (titleAlpha <= 0) {

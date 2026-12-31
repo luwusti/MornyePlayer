@@ -3717,7 +3717,7 @@ class MusicPlayerHandler extends BaseAudioHandler
         displayName: playbackLease?.displayName,
       );
       var normalizationVolume = await volumeFuture.timeout(
-        const Duration(milliseconds: 120),
+        const Duration(milliseconds: 35),
         onTimeout: () {
           unawaited(
             volumeFuture.then((lateVolume) {
@@ -3728,11 +3728,11 @@ class MusicPlayerHandler extends BaseAudioHandler
               }
             }, onError: (_) {}),
           );
-          return 1.0;
+          return _normalizationVolume;
         },
       );
       if (!_isCurrentPlayRequest(generation, media)) return;
-      await _player.configureOutput();
+      unawaited(_player.configureOutput());
       if (!_isCurrentPlayRequest(generation, media)) return;
       final focusGranted =
           startPaused || await _activateAudioSession(generation);
@@ -3752,8 +3752,10 @@ class MusicPlayerHandler extends BaseAudioHandler
       }
       _sourceReady = false;
       if (!_isCurrentPlayRequest(generation, media)) return;
-      await _player.setVolume(normalizationVolume);
-      _normalizationVolume = normalizationVolume;
+      if ((normalizationVolume - _normalizationVolume).abs() > 0.005) {
+        unawaited(_player.setVolume(normalizationVolume));
+        _normalizationVolume = normalizationVolume;
+      }
       if (!_isCurrentPlayRequest(generation, media)) return;
       final startAt = effectiveStartPosition > Duration.zero
           ? effectiveStartPosition

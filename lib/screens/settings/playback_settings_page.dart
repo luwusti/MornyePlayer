@@ -1334,7 +1334,7 @@ class _PlaybackSettingsPageState extends ConsumerState<PlaybackSettingsPage>
     showDivider: false,
   );
 
-  /// The card and full screen choices, in that order.
+  /// The card cover choice (full-screen option removed for Pixel Player).
   List<Widget> _coverStyleRows() => [
     for (final (style, icon, title, subtitle) in [
       (
@@ -1342,14 +1342,6 @@ class _PlaybackSettingsPageState extends ConsumerState<PlaybackSettingsPage>
         Icons.crop_square,
         context.l10n.playerCoverStyleCard,
         context.l10n.playerCoverStyleDefaultDescription,
-      ),
-      (
-        'fullscreen',
-        Icons.fullscreen,
-        context.l10n.playerCoverStyleFullScreen,
-        _phone
-            ? context.l10n.playerCoverStyleFullScreenHint
-            : context.l10n.playerCoverStyleFullScreenDescription,
       ),
     ])
       SettingsItem(

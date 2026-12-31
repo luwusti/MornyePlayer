@@ -320,30 +320,28 @@ class RenderTopBarFrost extends RenderBox {
   @override
   void paint(PaintingContext context, Offset offset) {
     final t = size.isEmpty || _gone ? 0.0 : progress;
-    if (t <= 0 || !_blur) {
-      _clip.layer = null;
-      _backdrop.layer = null;
-    }
+    // Always release backdrop blur layers to prevent GPU watchdog freezes on
+    // Mali/Pixel 8a during tab switches and keep top titles crisp and readable.
+    _clip.layer = null;
+    _backdrop.layer = null;
     if (t <= 0) return;
     final rect = offset & size;
-    if (!_blur) {
-      final faded = Rect.fromLTWH(
-        rect.left,
-        rect.top,
-        rect.width,
-        rect.height + TopBarFrost.fadeBelow,
-      );
-      context.canvas.drawRect(
-        faded,
-        Paint()
-          ..shader = _fade(
-            rect.height,
-            TopBarFrost.fadeBelow,
-            _color.a * t,
-          ).createShader(faded),
-      );
-      return;
-    }
+    final faded = Rect.fromLTWH(
+      rect.left,
+      rect.top,
+      rect.width,
+      rect.height + TopBarFrost.fadeBelow,
+    );
+    context.canvas.drawRect(
+      faded,
+      Paint()
+        ..shader = _fade(
+          rect.height,
+          TopBarFrost.fadeBelow,
+          _color.a * t,
+        ).createShader(faded),
+    );
+    return;
     // Blur and fill grow together, so the frost never pops in.
     final sigma = _sigma * t;
     final fill = _color.withValues(

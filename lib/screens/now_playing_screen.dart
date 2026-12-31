@@ -874,7 +874,14 @@ class _NowPlayingScreenState extends ConsumerState<NowPlayingScreen> {
         !mornye && !kind.isLive && _currentPage == 1 && !_twoPane;
     // The Material page background is painted below the scaffold, where it
     // moves to the next track's colour on its own.
-    final player = Scaffold(
+    final player = PopScope(
+      canPop: !materialLyricsView,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop && materialLyricsView) {
+          _toggleMaterialLyrics();
+        }
+      },
+      child: Scaffold(
       extendBodyBehindAppBar: materialUnderBar,
       backgroundColor: Colors.transparent,
       appBar: _FadingAppBar(
@@ -1194,9 +1201,22 @@ class _NowPlayingScreenState extends ConsumerState<NowPlayingScreen> {
                                         ),
                                 )
                               : _lyricsSection(colorScheme, isActive: true);
-                          return NotificationListener<ScrollUpdateNotification>(
-                            onNotification: _onLyricsScroll,
-                            child: lyrics,
+                          return GestureDetector(
+                            behavior: HitTestBehavior.translucent,
+                            onHorizontalDragEnd: (details) {
+                              final v = details.primaryVelocity ?? 0;
+                              if (v < -350) {
+                                ref.read(musicPlayerControllerProvider).next();
+                              } else if (v > 350) {
+                                ref
+                                    .read(musicPlayerControllerProvider)
+                                    .previous();
+                              }
+                            },
+                            child: NotificationListener<ScrollUpdateNotification>(
+                              onNotification: _onLyricsScroll,
+                              child: lyrics,
+                            ),
                           );
                         },
                         onOpenLyrics: _toggleMaterialLyrics,
@@ -1282,11 +1302,12 @@ class _NowPlayingScreenState extends ConsumerState<NowPlayingScreen> {
                                     vertical: 6,
                                   ),
                                   decoration: BoxDecoration(
-                                    color: playerControlFill(colorScheme),
+                                    color: colorScheme.secondaryContainer
+                                        .withValues(alpha: 0.85),
                                     borderRadius: BorderRadius.circular(999),
                                     border: Border.all(
-                                      color: colorScheme.onSurface
-                                          .withValues(alpha: 0.10),
+                                      color: colorScheme.primary
+                                          .withValues(alpha: 0.16),
                                     ),
                                   ),
                                   child: Row(
@@ -1364,10 +1385,40 @@ class _NowPlayingScreenState extends ConsumerState<NowPlayingScreen> {
           ),
         ),
       ),
+    ),
     );
     if (!mornye) {
       // Under a phone sheet the player recedes on its own background.
       final receding = PageRecede(child: SleepTimerDim(child: player));
+      final solidBg = ref.watch(playerSolidBackgroundProvider);
+      if (solidBg) {
+        return Stack(
+          fit: StackFit.expand,
+          children: [
+            DecoratedBox(
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                  stops: const [0.0, 0.55, 1.0],
+                  colors: [
+                    Color.alphaBlend(
+                      colorScheme.primaryContainer.withValues(alpha: 0.58),
+                      colorScheme.surface,
+                    ),
+                    Color.alphaBlend(
+                      colorScheme.secondaryContainer.withValues(alpha: 0.28),
+                      colorScheme.surface,
+                    ),
+                    colorScheme.surface,
+                  ],
+                ),
+              ),
+            ),
+            _lyricsPointerListener(receding),
+          ],
+        );
+      }
       if (!materialBackdrop) {
         if (!movingBackground) {
           return _lyricsPointerListener(
@@ -1568,6 +1619,47 @@ class _NowPlayingScreenState extends ConsumerState<NowPlayingScreen> {
         ),
       ),
     );
+  }
+
+  Future<void> _showViewDetailsChooser(
+    BuildContext context, {
+    required MediaItem mediaItem,
+    required String source,
+    required ColorScheme colorScheme,
+  }) async {
+    final choice = await showAppBottomSheet<String>(
+      context: context,
+      title: 'Ver detalles',
+      builder: (ctx) => Padding(
+        padding: EdgeInsets.only(bottom: ctx.tokens.gapLg),
+        child: SettingsGroup(
+          children: [
+            SettingsItem(
+              icon: Icons.album_outlined,
+              title: ctx.l10n.homeGoToAlbum,
+              onTap: () => Navigator.pop(ctx, 'album'),
+            ),
+            SettingsItem(
+              icon: Icons.music_note_outlined,
+              title: 'Detalles de la canción',
+              showDivider: false,
+              onTap: () => Navigator.pop(ctx, 'song'),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (!mounted || choice == null) return;
+    if (choice == 'album') {
+      await _goToCurrentAlbum(mediaItem: mediaItem, source: source);
+    } else if (choice == 'song') {
+      await showPlayerDetailsSheet(
+        this.context,
+        colorScheme,
+        metadata: _trackMetadata,
+        mediaItem: ref.read(currentMediaItemProvider).value,
+      );
+    }
   }
 
   /// Segmented bottom pill: [Shuffle (round left), Devices (square),
@@ -2505,11 +2597,11 @@ class _NowPlayingScreenState extends ConsumerState<NowPlayingScreen> {
         await savePlayingNetworkOffline(context, ref, mediaItem);
         break;
       case 'details':
-        await showPlayerDetailsSheet(
+        await _showViewDetailsChooser(
           context,
-          colorScheme,
-          metadata: _trackMetadata,
-          mediaItem: ref.read(currentMediaItemProvider).value,
+          mediaItem: mediaItem,
+          source: source,
+          colorScheme: colorScheme,
         );
         break;
       case 'viewCover':
@@ -2562,6 +2654,11 @@ class _NowPlayingScreenState extends ConsumerState<NowPlayingScreen> {
     final l10n = sheetContext.l10n;
     return [
       [
+        _MoreRow(
+          'details',
+          Icons.info_outline,
+          'Ver detalles',
+        ),
         _MoreRow(
           'shareLyrics',
           Icons.format_quote_outlined,
