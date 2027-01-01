@@ -518,7 +518,23 @@ class TrackCard extends StatelessWidget {
     final rowEnd = trailing == null || isSelectionMode
         ? null
         : material
-        ? Theme(data: trailingTheme, child: trailing!)
+        ? Theme(
+            data: trailingTheme,
+            child: Container(
+              width: 38,
+              height: 38,
+              alignment: Alignment.center,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                color: Color.lerp(
+                  colorScheme.secondaryContainer,
+                  colorScheme.primary,
+                  0.18,
+                )!.withValues(alpha: 0.65),
+              ),
+              child: trailing!,
+            ),
+          )
         : trailing!;
 
     final card = AppContentCard(

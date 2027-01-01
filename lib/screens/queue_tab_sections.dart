@@ -108,26 +108,9 @@ extension _QueueTabSections on _QueueTabState {
     };
   }
 
-  /// Section label of [item] under the current sort, or null when the sort
-  /// has no readable sections (genre and release dates are not loaded).
-  String? _trackSectionLabel(BuildContext context, UnifiedLibraryItem item) {
-    if (_alphabeticalSorts.contains(_sortMode)) {
-      return _sectionInitial(item.trackName);
-    }
-    if (_artistSorts.contains(_sortMode)) {
-      return _sectionInitial(item.artistName);
-    }
-    if (_albumSorts.contains(_sortMode)) {
-      return _sectionInitial(item.albumName);
-    }
-    if (_dateSorts.contains(_sortMode)) {
-      return null;
-    }
-    if (_releaseSorts.contains(_sortMode)) {
-      return _releaseSectionLabel(context, item);
-    }
-    return null;
-  }
+  /// Flat continuous list without #, A, B, C dividers (Pixel Player style).
+  String? _trackSectionLabel(BuildContext context, UnifiedLibraryItem item) =>
+      null;
 
   /// Release month and year, or just the year when the release date names
   /// no month, for the release date sort's section headers. Undated items
@@ -531,7 +514,8 @@ extension _QueueTabSections on _QueueTabState {
     builder: (context) => AppScrollableSheet(builder: builder),
   );
 
-  /// The sort choices: a menu below [anchor] on a computer, else a sheet.
+  /// Exact Pixel Player "Ordenar por" sheet (Ascending/Descending card +
+  /// separated rounded radio cards, without Advanced Sorting).
   Future<void> _showSortSheet(
     BuildContext context, {
     BuildContext? anchor,
@@ -540,7 +524,7 @@ extension _QueueTabSections on _QueueTabState {
     final selected = await _showLibraryOptionsSheet<String>(
       context,
       builder: (sheetContext, scrollController) => AppBottomSheet(
-        title: sheetContext.l10n.libraryFilterSort,
+        title: 'Ordenar por',
         child: SingleChildScrollView(
           controller: scrollController,
           padding: EdgeInsets.only(bottom: sheetContext.tokens.gapLg),
@@ -553,87 +537,181 @@ extension _QueueTabSections on _QueueTabState {
 
   Widget _sortSheetChoices(BuildContext sheetContext) {
     final colorScheme = Theme.of(sheetContext).colorScheme;
-    final currentView = ref.read(settingsProvider).historyViewMode;
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        if (!sheetContext.isMornye) ...[
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
-            child: SegmentedButton<String>(
-              segments: [
-                ButtonSegment<String>(
-                  value: 'list',
-                  icon: const Icon(Icons.view_agenda_outlined, size: 18),
-                  label: const Text('Lista'),
+    final current = _sortMode;
+    final isDesc =
+        current == 'z-a' ||
+        current == 'artist-desc' ||
+        current == 'album-desc' ||
+        current == 'latest' ||
+        current == 'year-desc' ||
+        current == 'size-desc' ||
+        current == 'release-newest' ||
+        current == 'genre-desc';
+
+    String activeGroup() => switch (current) {
+      'a-z' || 'z-a' => 'title',
+      'artist-asc' || 'artist-desc' => 'artist',
+      'album-asc' || 'album-desc' => 'album',
+      'year-asc' || 'year-desc' => 'year',
+      'size-asc' || 'size-desc' => 'size',
+      'latest' || 'oldest' => 'date',
+      _ => 'title',
+    };
+
+    String modeFor(String group, bool desc) => switch (group) {
+      'title' => desc ? 'z-a' : 'a-z',
+      'artist' => desc ? 'artist-desc' : 'artist-asc',
+      'album' => desc ? 'album-desc' : 'album-asc',
+      'year' => desc ? 'year-desc' : 'year-asc',
+      'size' => desc ? 'size-desc' : 'size-asc',
+      'date' => desc ? 'latest' : 'oldest',
+      _ => desc ? 'z-a' : 'a-z',
+    };
+
+    final group = activeGroup();
+    final options = <(String key, String label)>[
+      ('date', 'Orden predeterminado'),
+      ('title', 'Título'),
+      ('artist', 'Artista'),
+      ('album', 'Álbum'),
+      ('year', 'Año'),
+      ('size', 'Tamaño'),
+    ];
+
+    final cardTint = Color.lerp(
+      colorScheme.secondaryContainer,
+      colorScheme.primary,
+      colorScheme.brightness == Brightness.dark ? 0.28 : 0.20,
+    )!;
+
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 16),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          // Prominent Ascending / Descending toggle card (matching Pixel Player)
+          Material(
+            color: cardTint,
+            borderRadius: BorderRadius.circular(22),
+            clipBehavior: Clip.antiAlias,
+            child: InkWell(
+              onTap: () => Navigator.pop(sheetContext, modeFor(group, !isDesc)),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 16,
+                  vertical: 14,
                 ),
-                ButtonSegment<String>(
-                  value: 'grid',
-                  icon: const Icon(Icons.grid_view_outlined, size: 18),
-                  label: const Text('Cuadrícula'),
+                child: Row(
+                  children: [
+                    Container(
+                      width: 40,
+                      height: 40,
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        color: colorScheme.onSecondaryContainer.withValues(
+                          alpha: 0.14,
+                        ),
+                      ),
+                      child: Icon(
+                        isDesc
+                            ? Icons.arrow_downward_rounded
+                            : Icons.arrow_upward_rounded,
+                        size: 20,
+                        color: colorScheme.onSecondaryContainer,
+                      ),
+                    ),
+                    const SizedBox(width: 14),
+                    Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(
+                          'Orden',
+                          style: TextStyle(
+                            fontFamily: 'Google Sans Flex',
+                            fontSize: 12,
+                            color: colorScheme.onSecondaryContainer.withValues(
+                              alpha: 0.78,
+                            ),
+                          ),
+                        ),
+                        Text(
+                          isDesc ? 'Descendente' : 'Ascendente',
+                          style: TextStyle(
+                            fontFamily: 'Google Sans Flex',
+                            fontSize: 16,
+                            fontWeight: FontWeight.w700,
+                            color: colorScheme.onSecondaryContainer,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
                 ),
-              ],
-              selected: {currentView == 'grid' ? 'grid' : 'list'},
-              onSelectionChanged: (selection) {
-                final next = selection.first;
-                ref.read(settingsProvider.notifier).setHistoryViewMode(next);
-                Navigator.pop(sheetContext);
-              },
+              ),
             ),
           ),
-        ],
-        SettingsGroup(
-          children: [
-            for (final mode in _availableLibrarySortModes)
-              if (sheetContext.isMornye)
-                SettingsItem(
-                  title: _sortLabel(sheetContext, mode),
-                  selected: mode == _sortMode,
-                  trailing: mode == _sortMode
-                      ? AppIcon(
-                          Icons.check,
-                          color: colorScheme.primary,
-                        )
-                      : const SizedBox.shrink(),
-                  showDivider: mode != _availableLibrarySortModes.last,
-                  onTap: () => Navigator.pop(sheetContext, mode),
-                )
-              else
-                ListTile(
-                  dense: true,
-                  minTileHeight: sheetContext.tokens.minTouchTarget,
-                  contentPadding: EdgeInsets.symmetric(
-                    horizontal: sheetContext.tokens.rowPaddingH,
-                  ),
-                  titleTextStyle: Theme.of(sheetContext).textTheme.bodyLarge
-                      ?.copyWith(
-                        fontWeight: mode == _sortMode
-                            ? FontWeight.w700
-                            : FontWeight.w500,
+          const SizedBox(height: 12),
+          for (final opt in options) ...[
+            Builder(
+              builder: (context) {
+                final selected = opt.$1 == group;
+                return Padding(
+                  padding: const EdgeInsets.only(bottom: 6),
+                  child: Material(
+                    color: selected
+                        ? cardTint.withValues(alpha: 0.65)
+                        : colorScheme.surfaceContainerHigh,
+                    borderRadius: BorderRadius.circular(16),
+                    clipBehavior: Clip.antiAlias,
+                    child: InkWell(
+                      onTap: () => Navigator.pop(
+                        sheetContext,
+                        modeFor(opt.$1, isDesc),
                       ),
-                  title: Text(_sortLabel(sheetContext, mode)),
-                  selected: mode == _sortMode,
-                  selectedTileColor: colorScheme.primaryContainer.withValues(
-                    alpha: 0.45,
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 18,
+                          vertical: 15,
+                        ),
+                        child: Row(
+                          children: [
+                            Expanded(
+                              child: Text(
+                                opt.$2,
+                                style: TextStyle(
+                                  fontFamily: 'Google Sans Flex',
+                                  fontSize: 15,
+                                  fontWeight: selected
+                                      ? FontWeight.w700
+                                      : FontWeight.w500,
+                                  color: selected
+                                      ? colorScheme.primary
+                                      : colorScheme.onSurface,
+                                ),
+                              ),
+                            ),
+                            Icon(
+                              selected
+                                  ? Icons.radio_button_checked
+                                  : Icons.radio_button_off,
+                              size: 22,
+                              color: selected
+                                  ? colorScheme.primary
+                                  : colorScheme.onSurfaceVariant,
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
                   ),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(14),
-                  ),
-                  trailing: Icon(
-                    mode == _sortMode
-                        ? Icons.radio_button_checked
-                        : Icons.radio_button_off,
-                    size: 20,
-                    color: mode == _sortMode
-                        ? colorScheme.primary
-                        : colorScheme.onSurfaceVariant,
-                  ),
-                  onTap: () => Navigator.pop(sheetContext, mode),
-                ),
+                );
+              },
+            ),
           ],
-        ),
-      ],
+        ],
+      ),
     );
   }
 

@@ -15,6 +15,11 @@ import 'package:mornye/l10n/l10n.dart';
 import 'package:mornye/models/settings.dart' show playerCoverFadeStart;
 import 'package:mornye/providers/library_collections_provider.dart';
 import 'package:mornye/providers/lyrics_translation_provider.dart';
+import 'package:mornye/screens/track_metadata_screen.dart';
+import 'package:mornye/screens/local_album_screen.dart';
+import 'package:mornye/services/library_database.dart';
+import 'package:mornye/models/library_database_models.dart'
+    show DownloadHistoryItem, LocalLibraryItem;
 import 'package:mornye/providers/music_player_provider.dart';
 import 'package:mornye/providers/runtime_profile_provider.dart';
 import 'package:mornye/providers/settings_provider.dart';
@@ -1013,7 +1018,13 @@ class _NowPlayingScreenState extends ConsumerState<NowPlayingScreen> {
                         padding: EdgeInsets.zero,
                         iconSize: 22,
                         style: IconButton.styleFrom(
-                          backgroundColor: colorScheme.secondaryContainer,
+                          backgroundColor: Color.lerp(
+                            colorScheme.secondaryContainer,
+                            colorScheme.primary,
+                            colorScheme.brightness == Brightness.dark
+                                ? 0.30
+                                : 0.22,
+                          ),
                           foregroundColor: colorScheme.onSecondaryContainer,
                           minimumSize: const Size.square(38),
                           shape: const CircleBorder(),
@@ -1048,7 +1059,13 @@ class _NowPlayingScreenState extends ConsumerState<NowPlayingScreen> {
                             padding: EdgeInsets.zero,
                             iconSize: 20,
                             style: IconButton.styleFrom(
-                              backgroundColor: colorScheme.secondaryContainer,
+                              backgroundColor: Color.lerp(
+                                colorScheme.secondaryContainer,
+                                colorScheme.primary,
+                                colorScheme.brightness == Brightness.dark
+                                    ? 0.30
+                                    : 0.22,
+                              ),
                               foregroundColor: colorScheme.onSecondaryContainer,
                               minimumSize: const Size.square(38),
                               shape: const CircleBorder(),
@@ -1201,18 +1218,13 @@ class _NowPlayingScreenState extends ConsumerState<NowPlayingScreen> {
                                         ),
                                 )
                               : _lyricsSection(colorScheme, isActive: true);
-                          return GestureDetector(
-                            behavior: HitTestBehavior.translucent,
-                            onHorizontalDragEnd: (details) {
-                              final v = details.primaryVelocity ?? 0;
-                              if (v < -350) {
-                                ref.read(musicPlayerControllerProvider).next();
-                              } else if (v > 350) {
-                                ref
-                                    .read(musicPlayerControllerProvider)
-                                    .previous();
-                              }
-                            },
+                          return _LyricsSwipeGuard(
+                            colorScheme: colorScheme,
+                            onNext: () =>
+                                ref.read(musicPlayerControllerProvider).next(),
+                            onPrevious: () => ref
+                                .read(musicPlayerControllerProvider)
+                                .previous(),
                             child: NotificationListener<ScrollUpdateNotification>(
                               onNotification: _onLyricsScroll,
                               child: lyrics,
@@ -1302,12 +1314,17 @@ class _NowPlayingScreenState extends ConsumerState<NowPlayingScreen> {
                                     vertical: 6,
                                   ),
                                   decoration: BoxDecoration(
-                                    color: colorScheme.secondaryContainer
-                                        .withValues(alpha: 0.85),
+                                    color: Color.lerp(
+                                      colorScheme.secondaryContainer,
+                                      colorScheme.primary,
+                                      colorScheme.brightness == Brightness.dark
+                                          ? 0.28
+                                          : 0.20,
+                                    ),
                                     borderRadius: BorderRadius.circular(999),
                                     border: Border.all(
                                       color: colorScheme.primary
-                                          .withValues(alpha: 0.16),
+                                          .withValues(alpha: 0.24),
                                     ),
                                   ),
                                   child: Row(
@@ -1392,29 +1409,19 @@ class _NowPlayingScreenState extends ConsumerState<NowPlayingScreen> {
       final receding = PageRecede(child: SleepTimerDim(child: player));
       final solidBg = ref.watch(playerSolidBackgroundProvider);
       if (solidBg) {
+        final solidColor = colorScheme.brightness == Brightness.dark
+            ? Color.alphaBlend(
+                colorScheme.primary.withValues(alpha: 0.22),
+                colorScheme.surfaceContainerLowest,
+              )
+            : Color.alphaBlend(
+                colorScheme.primary.withValues(alpha: 0.14),
+                colorScheme.surface,
+              );
         return Stack(
           fit: StackFit.expand,
           children: [
-            DecoratedBox(
-              decoration: BoxDecoration(
-                gradient: LinearGradient(
-                  begin: Alignment.topCenter,
-                  end: Alignment.bottomCenter,
-                  stops: const [0.0, 0.55, 1.0],
-                  colors: [
-                    Color.alphaBlend(
-                      colorScheme.primaryContainer.withValues(alpha: 0.58),
-                      colorScheme.surface,
-                    ),
-                    Color.alphaBlend(
-                      colorScheme.secondaryContainer.withValues(alpha: 0.28),
-                      colorScheme.surface,
-                    ),
-                    colorScheme.surface,
-                  ],
-                ),
-              ),
-            ),
+            ColoredBox(color: solidColor),
             _lyricsPointerListener(receding),
           ],
         );
@@ -1653,13 +1660,79 @@ class _NowPlayingScreenState extends ConsumerState<NowPlayingScreen> {
     if (choice == 'album') {
       await _goToCurrentAlbum(mediaItem: mediaItem, source: source);
     } else if (choice == 'song') {
-      await showPlayerDetailsSheet(
-        this.context,
-        colorScheme,
-        metadata: _trackMetadata,
-        mediaItem: ref.read(currentMediaItemProvider).value,
-      );
+      await _openCurrentSongMetadata(mediaItem: mediaItem, source: source);
     }
+  }
+
+  PageRoute<T> _pixelSlideRoute<T>(Widget page) => PageRouteBuilder<T>(
+    transitionDuration: const Duration(milliseconds: 240),
+    reverseTransitionDuration: const Duration(milliseconds: 200),
+    pageBuilder: (context, animation, secondaryAnimation) => page,
+    transitionsBuilder: (context, animation, secondaryAnimation, child) {
+      final curved = CurvedAnimation(
+        parent: animation,
+        curve: Curves.easeOutCubic,
+      );
+      return SlideTransition(
+        position: Tween<Offset>(
+          begin: const Offset(0.18, 0),
+          end: Offset.zero,
+        ).animate(curved),
+        child: FadeTransition(opacity: curved, child: child),
+      );
+    },
+  );
+
+  Future<void> _openCurrentSongMetadata({
+    required MediaItem mediaItem,
+    required String source,
+  }) async {
+    final cleanPath = source.startsWith('EXISTS:') ? source.substring(7) : source;
+    LocalLibraryItem? localItem;
+    DownloadHistoryItem? historyItem;
+    if (cleanPath.isNotEmpty) {
+      try {
+        final localRow = await LibraryDatabase.instance.getLocalByFilePath(
+          cleanPath,
+        );
+        if (localRow != null) localItem = LocalLibraryItem.fromJson(localRow);
+      } catch (_) {}
+      if (localItem == null) {
+        try {
+          final dlRow = await LibraryDatabase.instance.getByFilePath(cleanPath);
+          if (dlRow != null) historyItem = DownloadHistoryItem.fromJson(dlRow);
+        } catch (_) {}
+      }
+    }
+    if (!mounted) return;
+    if (localItem != null) {
+      await Navigator.of(context).push(
+        _pixelSlideRoute<void>(TrackMetadataScreen(localItem: localItem)),
+      );
+      return;
+    }
+    if (historyItem != null) {
+      await Navigator.of(context).push(
+        _pixelSlideRoute<void>(TrackMetadataScreen(item: historyItem)),
+      );
+      return;
+    }
+    // Fallback to synthetic local item so it still opens the real song details screen.
+    final fallback = LocalLibraryItem(
+      id: mediaItem.id,
+      trackName: mediaItem.title,
+      artistName: mediaItem.artist ?? '',
+      albumName: mediaItem.album ?? '',
+      filePath: cleanPath,
+      coverPath: mediaItem.artUri?.scheme == 'file'
+          ? mediaItem.artUri!.toFilePath()
+          : null,
+      duration: mediaItem.duration?.inSeconds,
+      scannedAt: DateTime.now(),
+    );
+    await Navigator.of(context).push(
+      _pixelSlideRoute<void>(TrackMetadataScreen(localItem: fallback)),
+    );
   }
 
   /// Segmented bottom pill: [Shuffle (round left), Devices (square),
@@ -2913,7 +2986,51 @@ class _NowPlayingScreenState extends ConsumerState<NowPlayingScreen> {
   Future<void> _goToCurrentAlbum({
     required MediaItem mediaItem,
     required String source,
-  }) => openPlayingAlbum(context, ref, mediaItem: mediaItem, source: source);
+  }) async {
+    final albumName = (mediaItem.album ?? '').trim();
+    final artistName = (mediaItem.artist ?? '').trim();
+    final cleanPath = source.startsWith('EXISTS:') ? source.substring(7) : source;
+    if (albumName.isNotEmpty) {
+      try {
+        String? albumKey;
+        if (cleanPath.isNotEmpty) {
+          final localRow = await LibraryDatabase.instance.getLocalByFilePath(
+            cleanPath,
+          );
+          if (localRow != null) {
+            final local = LocalLibraryItem.fromJson(localRow);
+            albumKey = LibraryDatabase.albumKeyFor(
+              local.albumName,
+              local.albumArtist,
+              local.artistName,
+            );
+          }
+        }
+        albumKey ??= LibraryDatabase.albumKeyFor(albumName, null, artistName);
+        final rows = await LibraryDatabase.instance
+            .getQueueLocalAlbumTracksByKey(albumKey);
+        if (rows.isNotEmpty && mounted) {
+          final tracks = [for (final r in rows) LocalLibraryItem.fromJson(r)];
+          await Navigator.of(context).push(
+            _pixelSlideRoute<void>(
+              LocalAlbumScreen(
+                albumName: albumName,
+                artistName: tracks.first.albumArtist?.trim().isNotEmpty == true
+                    ? tracks.first.albumArtist!
+                    : artistName,
+                coverPath: tracks.first.coverPath,
+                tracks: tracks,
+              ),
+            ),
+          );
+          return;
+        }
+      } catch (_) {}
+    }
+    if (mounted) {
+      await openPlayingAlbum(context, ref, mediaItem: mediaItem, source: source);
+    }
+  }
 
   /// Opens Up Next. The Material sheet captures the theme of [context], the
   /// player's artwork scope.
@@ -2931,5 +3048,139 @@ class _NowPlayingScreenState extends ConsumerState<NowPlayingScreen> {
       colorScheme,
       menuHeader: !widget.embedded && materialPhonePlayer(context),
     ).whenComplete(() => _queueSheetShowing = false);
+  }
+}
+
+/// Horizontal swipe detector on the Lyrics screen with a generous 64dp safety
+/// margin on both screen edges so Android's system back gesture is never
+/// triggered accidentally, plus a Pixel Player themed circular Next/Prev
+/// indicator button while dragging.
+class _LyricsSwipeGuard extends StatefulWidget {
+  const _LyricsSwipeGuard({
+    required this.colorScheme,
+    required this.onNext,
+    required this.onPrevious,
+    required this.child,
+  });
+
+  final ColorScheme colorScheme;
+  final VoidCallback onNext;
+  final VoidCallback onPrevious;
+  final Widget child;
+
+  @override
+  State<_LyricsSwipeGuard> createState() => _LyricsSwipeGuardState();
+}
+
+class _LyricsSwipeGuardState extends State<_LyricsSwipeGuard> {
+  static const _edgeMargin = 64.0;
+  static const _commitDistance = 72.0;
+
+  bool _tracking = false;
+  double _dragDx = 0;
+
+  void _onDragStart(DragStartDetails details) {
+    final width = MediaQuery.sizeOf(context).width;
+    final x = details.globalPosition.dx;
+    if (x < _edgeMargin || x > width - _edgeMargin) {
+      _tracking = false;
+      return;
+    }
+    _tracking = true;
+    _dragDx = 0;
+  }
+
+  void _onDragUpdate(DragUpdateDetails details) {
+    if (!_tracking) return;
+    setState(() {
+      _dragDx = (_dragDx + (details.primaryDelta ?? 0)).clamp(-120.0, 120.0);
+    });
+  }
+
+  void _onDragEnd(DragEndDetails details) {
+    if (!_tracking) return;
+    final v = details.primaryVelocity ?? 0;
+    final dx = _dragDx;
+    setState(() {
+      _tracking = false;
+      _dragDx = 0;
+    });
+    if (dx < -_commitDistance || v < -480) {
+      widget.onNext();
+    } else if (dx > _commitDistance || v > 480) {
+      widget.onPrevious();
+    }
+  }
+
+  void _onDragCancel() {
+    if (!_tracking) return;
+    setState(() {
+      _tracking = false;
+      _dragDx = 0;
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final progress = (_dragDx.abs() / _commitDistance).clamp(0.0, 1.0);
+    final isNext = _dragDx < 0;
+    final bg = Color.lerp(
+      widget.colorScheme.secondaryContainer,
+      widget.colorScheme.primary,
+      0.35 + progress * 0.35,
+    )!;
+    return GestureDetector(
+      behavior: HitTestBehavior.translucent,
+      onHorizontalDragStart: _onDragStart,
+      onHorizontalDragUpdate: _onDragUpdate,
+      onHorizontalDragEnd: _onDragEnd,
+      onHorizontalDragCancel: _onDragCancel,
+      child: Stack(
+        children: [
+          widget.child,
+          if (progress > 0.08)
+            Positioned.fill(
+              child: IgnorePointer(
+                child: Align(
+                  alignment: isNext
+                      ? Alignment.centerRight
+                      : Alignment.centerLeft,
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 20),
+                    child: Transform.scale(
+                      scale: 0.72 + progress * 0.28,
+                      child: Opacity(
+                        opacity: progress.clamp(0.0, 1.0),
+                        child: Container(
+                          width: 68,
+                          height: 68,
+                          decoration: BoxDecoration(
+                            color: bg,
+                            borderRadius: BorderRadius.circular(28),
+                            boxShadow: [
+                              BoxShadow(
+                                color: Colors.black.withValues(alpha: 0.28),
+                                blurRadius: 16,
+                                offset: const Offset(0, 6),
+                              ),
+                            ],
+                          ),
+                          child: Icon(
+                            isNext
+                                ? Icons.skip_next_rounded
+                                : Icons.skip_previous_rounded,
+                            size: 36,
+                            color: widget.colorScheme.onPrimaryContainer,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
   }
 }

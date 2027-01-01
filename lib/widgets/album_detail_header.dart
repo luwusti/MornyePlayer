@@ -1422,6 +1422,85 @@ class AlbumPlayActions extends StatelessWidget {
           onPressed: onPlay,
         );
       case HeroPlace.row:
+        // Pixel Player connected [Shuffle | Play] pill bar under the hero text.
+        if (heroScope!.form == CollectionForm.over) {
+          final themedTonal = Color.lerp(
+            scheme.secondaryContainer,
+            scheme.primary,
+            scheme.brightness == Brightness.dark ? 0.30 : 0.22,
+          )!;
+          return Row(
+            mainAxisSize: MainAxisSize.min,
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              if (showShuffle) ...[
+                Material(
+                  color: themedTonal,
+                  borderRadius: const BorderRadius.horizontal(
+                    left: Radius.circular(24),
+                    right: Radius.circular(10),
+                  ),
+                  clipBehavior: Clip.antiAlias,
+                  child: InkWell(
+                    onTap: onShuffle,
+                    child: SizedBox(
+                      width: 54,
+                      height: 48,
+                      child: Icon(
+                        Icons.shuffle_rounded,
+                        size: 22,
+                        color: scheme.onSecondaryContainer,
+                      ),
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 4),
+              ],
+              Material(
+                color: scheme.primary,
+                borderRadius: BorderRadius.horizontal(
+                  left: Radius.circular(showShuffle ? 10 : 24),
+                  right: const Radius.circular(24),
+                ),
+                clipBehavior: Clip.antiAlias,
+                child: InkWell(
+                  onTap: onPlay,
+                  child: Container(
+                    height: 48,
+                    padding: const EdgeInsets.symmetric(horizontal: 28),
+                    alignment: Alignment.center,
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(
+                          isPlaying
+                              ? Icons.pause_rounded
+                              : Icons.play_arrow_rounded,
+                          size: 22,
+                          color: scheme.onPrimary,
+                        ),
+                        const SizedBox(width: 8),
+                        Text(
+                          playLabel,
+                          style: TextStyle(
+                            fontFamily: 'Google Sans Flex',
+                            fontSize: 15,
+                            fontWeight: FontWeight.w700,
+                            color: scheme.onPrimary,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+              if (heroAction != null) ...[
+                const SizedBox(width: 8),
+                heroAction!,
+              ],
+            ],
+          );
+        }
         return HeroActionRow(
           children: [
             if (onDownload != null)

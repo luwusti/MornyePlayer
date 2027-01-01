@@ -523,17 +523,6 @@ class MaterialPlayerLayout extends StatelessWidget {
         const showVolume = false;
         const titleGap = 8.0;
         final titleTop = fullScreenArtwork ? this.titleTop : null;
-        final lyricsBottomControls = PlayerPlaybackControls(
-          mediaId: mediaItem.id,
-          duration: mediaItem.duration ?? Duration.zero,
-          seekPreview: seekPreview,
-          colorScheme: colorScheme,
-          metadata: metadata,
-          compact: true,
-          showPlaybackModes: false,
-          phoneLayout: false,
-          kind: mediaKindOf(mediaItem),
-        );
         return Padding(
           padding: const EdgeInsets.only(bottom: 4),
           child: Column(
@@ -557,29 +546,35 @@ class MaterialPlayerLayout extends StatelessWidget {
                   ),
                   child: PlayerQueueSwipeRegion(
                     onOpenQueue: onOpenQueue,
-                    child: AnimatedSwitcher(
-                      duration: const Duration(milliseconds: 260),
-                      switchInCurve: Curves.easeOutCubic,
-                      switchOutCurve: Curves.easeInCubic,
-                      transitionBuilder: (child, anim) => FadeTransition(
-                        opacity: anim,
-                        child: SlideTransition(
-                          position: Tween<Offset>(
-                            begin: const Offset(0, 0.06),
-                            end: Offset.zero,
-                          ).animate(anim),
-                          child: child,
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        // Smoothly collapse/expand metadata when switching
+                        // Player <-> Lyrics so the EXACT SAME seekbar, quality
+                        // pill, and Play/Prev/Next controls glide fluidly!
+                        AnimatedSize(
+                          duration: const Duration(milliseconds: 340),
+                          curve: Curves.easeOutCubic,
+                          alignment: Alignment.bottomCenter,
+                          child: showLyrics
+                              ? const SizedBox(width: double.infinity, height: 0)
+                              : Column(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: _metadataAndControls(
+                                    context,
+                                    showVolume: false,
+                                    showMetadata: true,
+                                    showControls: false,
+                                  ),
+                                ),
                         ),
-                      ),
-                      child: showLyrics
-                          ? KeyedSubtree(
-                              key: const ValueKey('lyrics-bottom-controls'),
-                              child: lyricsBottomControls,
-                            )
-                          : KeyedSubtree(
-                              key: const ValueKey('player-bottom-controls'),
-                              child: showVolume ? withVolume : withoutVolume,
-                            ),
+                        ..._metadataAndControls(
+                          context,
+                          showVolume: showVolume,
+                          showMetadata: false,
+                          showControls: true,
+                        ),
+                      ],
                     ),
                   ),
                 ),
@@ -657,10 +652,11 @@ class MaterialPlayerLayout extends StatelessWidget {
                 : Theme.of(context).textTheme.titleMedium)
             ?.copyWith(
               fontFamily: 'Google Sans Flex',
+              fontWeight: FontWeight.w500,
               color: Color.lerp(
                 colorScheme.onSurfaceVariant,
                 colorScheme.primary,
-                0.35,
+                0.55,
               ),
             );
     final titleSize = MediaQuery.textScalerOf(context).scale(
@@ -762,24 +758,32 @@ class MaterialPlayerLayout extends StatelessWidget {
                   ),
                   if (kind.isSong && !compact && onOpenLyrics != null) ...[
                     const SizedBox(width: 12),
-                    Material(
-                      color: showLyrics
-                          ? colorScheme.primaryContainer
-                          : colorScheme.secondaryContainer,
-                      borderRadius: BorderRadius.circular(16),
-                      child: InkWell(
+                    _band(
+                      Material(
+                        color: showLyrics
+                            ? colorScheme.primaryContainer
+                            : Color.lerp(
+                                colorScheme.secondaryContainer,
+                                colorScheme.primary,
+                                colorScheme.brightness == Brightness.dark
+                                    ? 0.30
+                                    : 0.22,
+                              ),
                         borderRadius: BorderRadius.circular(16),
-                        onTap: onOpenLyrics,
-                        child: Padding(
-                          padding: const EdgeInsets.all(10),
-                          child: Icon(
-                            showLyrics
-                                ? Icons.lyrics
-                                : Icons.lyrics_outlined,
-                            size: 22,
-                            color: showLyrics
-                                ? colorScheme.onPrimaryContainer
-                                : colorScheme.onSecondaryContainer,
+                        child: InkWell(
+                          borderRadius: BorderRadius.circular(16),
+                          onTap: onOpenLyrics,
+                          child: Padding(
+                            padding: const EdgeInsets.all(10),
+                            child: Icon(
+                              showLyrics
+                                  ? Icons.lyrics
+                                  : Icons.lyrics_outlined,
+                              size: 22,
+                              color: showLyrics
+                                  ? colorScheme.onPrimaryContainer
+                                  : colorScheme.onSecondaryContainer,
+                            ),
                           ),
                         ),
                       ),

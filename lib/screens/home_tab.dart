@@ -1653,8 +1653,16 @@ class _HomeTabState extends ConsumerState<HomeTab>
     return LibrarySearchResults(
       query: _libraryQuery,
       shelves: true,
-      onOpenArtist: (artist) =>
-          pushPage<void>(context, (_) => LibraryArtistScreen(artist: artist)),
+      onOpenArtist: (artist) {
+        ref
+            .read(recentAccessProvider.notifier)
+            .recordArtistAccess(
+              id: 'local_artist:$artist',
+              name: artist,
+              providerId: 'local',
+            );
+        pushPage<void>(context, (_) => LibraryArtistScreen(artist: artist));
+      },
     );
   }
 

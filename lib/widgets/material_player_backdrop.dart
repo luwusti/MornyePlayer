@@ -106,27 +106,17 @@ class MaterialPlayerBackdrop extends StatelessWidget {
   Widget build(BuildContext context) {
     final size = MediaQuery.sizeOf(context);
     final artUri = mediaItem.artUri?.toString();
-    final background = solidBackground
-        ? DecoratedBox(
-            decoration: BoxDecoration(
-              gradient: LinearGradient(
-                begin: Alignment.topCenter,
-                end: Alignment.bottomCenter,
-                stops: const [0.0, 0.55, 1.0],
-                colors: [
-                  Color.alphaBlend(
-                    colorScheme.primaryContainer.withValues(alpha: 0.58),
-                    colorScheme.surface,
-                  ),
-                  Color.alphaBlend(
-                    colorScheme.secondaryContainer.withValues(alpha: 0.28),
-                    colorScheme.surface,
-                  ),
-                  colorScheme.surface,
-                ],
-              ),
-            ),
+    final solidColor = colorScheme.brightness == Brightness.dark
+        ? Color.alphaBlend(
+            colorScheme.primary.withValues(alpha: 0.22),
+            colorScheme.surfaceContainerLowest,
           )
+        : Color.alphaBlend(
+            colorScheme.primary.withValues(alpha: 0.14),
+            colorScheme.surface,
+          );
+    final background = solidBackground
+        ? ColoredBox(color: solidColor)
         : movingBackground
         ? MaterialMovingBackdrop(
             artUri: artUri,

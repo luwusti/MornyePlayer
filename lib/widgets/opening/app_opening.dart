@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io';
 import 'dart:math' as math;
 import 'dart:ui' as ui;
 
@@ -10,6 +11,7 @@ import 'package:mornye/models/app_icon_variant.dart';
 import 'package:mornye/models/settings.dart';
 import 'package:mornye/providers/runtime_profile_provider.dart';
 import 'package:mornye/providers/settings_provider.dart';
+import 'package:mornye/providers/user_profile_provider.dart';
 import 'package:mornye/screens/onboarding/onboarding_motion.dart';
 import 'package:mornye/screens/onboarding/onboarding_shapes.dart';
 import 'package:mornye/services/app_navigation_service.dart';
@@ -114,6 +116,7 @@ class _AppOpeningState extends ConsumerState<AppOpening>
       final opening = _opening = _mornye && !quiet
           ? _MornyeOpening(icon)
           : _Opening(icon, quiet: quiet);
+      unawaited(_loadProfileAvatar(opening));
       if (!opening.quiet && _flies && settings.startupTab == StartupTab.home) {
         unawaited(_fetchKept(opening));
       }
@@ -148,6 +151,33 @@ class _AppOpeningState extends ConsumerState<AppOpening>
     _cancelKeep();
     _opening?.dispose();
     super.dispose();
+  }
+
+  Future<void> _loadProfileAvatar(_Opening opening) async {
+    try {
+      final profile =
+          ref.read(userProfileProvider).value ??
+          await ref.read(userProfileProvider.future);
+      final path = profile.photoPath;
+      if (path == null || path.isEmpty) return;
+      final file = File(path);
+      if (!await file.exists()) return;
+      final bytes = await file.readAsBytes();
+      final codec = await ui.instantiateImageCodec(
+        bytes,
+        targetWidth: 256,
+        targetHeight: 256,
+      );
+      final frame = await codec.getNextFrame();
+      codec.dispose();
+      if (_opening == opening) {
+        opening.avatarImage?.dispose();
+        opening.avatarImage = frame.image;
+        opening.changed();
+      } else {
+        frame.image.dispose();
+      }
+    } catch (_) {}
   }
 
   Future<void> _fetchKept(_Opening opening) async {
@@ -401,6 +431,9 @@ class _Opening extends ChangeNotifier {
   /// The covers of the last start, and those of the page once it is ready.
   List<ui.Image> kept = const [];
   List<OpeningCover> covers = const [];
+
+  /// User profile photo shown in place of the Mornye animated brand mark.
+  ui.Image? avatarImage;
 
   /// Which cover lies on which: the largest at the bottom.
   List<int> _stacked = const [];
@@ -862,13 +895,55 @@ class _OpeningPainter extends CustomPainter {
         color = Color.lerp(color, AppIconVariant.brand.mark, tile)!;
       case OpeningPlace.home:
     }
-    paintPlayingMark(
-      canvas,
-      center,
-      height,
-      color,
-      OpeningBeat.at(opening.beat, rest),
+    // Draw the user's circular profile photo with the exact fluid entrance
+    // animation into Home instead of the animated Mornye mark.
+    final diameter = height * 1.35;
+    final rect = Rect.fromCenter(
+      center: center,
+      width: diameter,
+      height: diameter,
     );
+    final alpha = color.a.clamp(0.0, 1.0);
+    if (alpha <= 0.01) return;
+    final avatar = opening.avatarImage;
+    canvas.save();
+    canvas.clipPath(Path()..addOval(rect));
+    if (avatar != null) {
+      final srcSize = math.min(avatar.width, avatar.height).toDouble();
+      final src = Rect.fromCenter(
+        center: Offset(avatar.width / 2, avatar.height / 2),
+        width: srcSize,
+        height: srcSize,
+      );
+      canvas.drawImageRect(
+        avatar,
+        src,
+        rect,
+        Paint()
+          ..filterQuality = FilterQuality.high
+          ..color = Color.fromRGBO(255, 255, 255, alpha),
+      );
+    } else {
+      canvas.drawOval(
+        rect,
+        Paint()
+          ..color = opening.scheme.primaryContainer.withValues(alpha: alpha),
+      );
+      final headR = diameter * 0.16;
+      final headCenter = Offset(center.dx, center.dy - diameter * 0.12);
+      final iconPaint = Paint()
+        ..color = opening.scheme.onPrimaryContainer.withValues(alpha: alpha);
+      canvas.drawCircle(headCenter, headR, iconPaint);
+      canvas.drawOval(
+        Rect.fromCenter(
+          center: Offset(center.dx, center.dy + diameter * 0.28),
+          width: diameter * 0.54,
+          height: diameter * 0.36,
+        ),
+        iconPaint,
+      );
+    }
+    canvas.restore();
   }
 
   @override

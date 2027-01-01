@@ -459,10 +459,10 @@ class _CollectionHeroState extends State<CollectionHero>
                             gradient: LinearGradient(
                               begin: Alignment.topCenter,
                               end: Alignment.bottomCenter,
-                              stops: const [0.22, 0.66, 0.96],
+                              stops: const [0.14, 0.54, 0.92],
                               colors: [
                                 Colors.transparent,
-                                scheme.surface.withValues(alpha: 0.78),
+                                scheme.surface.withValues(alpha: 0.80),
                                 scheme.surface,
                               ],
                             ),
@@ -510,10 +510,14 @@ class _CollectionHeroState extends State<CollectionHero>
             HeroSlot.figure: scope(HeroPlace.details, figure),
           if (actions != null) ...{
             HeroSlot.row: scope(HeroPlace.row, actions),
-            HeroSlot.main: scope(
-              HeroPlace.corner,
-              RepaintBoundary(child: actions),
-            ),
+            // Remove the big wavy corner Play button & cover cutout on cover
+            // heroes; Play now lives in the connected Pixel Player pill row.
+            if (!(form == CollectionForm.over &&
+                widget.kind == HeroPictureKind.cover))
+              HeroSlot.main: scope(
+                HeroPlace.corner,
+                RepaintBoundary(child: actions),
+              ),
           },
           HeroSlot.leading: stays && widget.barLeading != null
               ? Row(

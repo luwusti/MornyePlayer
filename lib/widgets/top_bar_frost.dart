@@ -320,54 +320,52 @@ class RenderTopBarFrost extends RenderBox {
   @override
   void paint(PaintingContext context, Offset offset) {
     final t = size.isEmpty || _gone ? 0.0 : progress;
-    // Always release backdrop blur layers to prevent GPU watchdog freezes on
-    // Mali/Pixel 8a during tab switches and keep top titles crisp and readable.
-    _clip.layer = null;
-    _backdrop.layer = null;
-    if (t <= 0) return;
-    final rect = offset & size;
-    final faded = Rect.fromLTWH(
-      rect.left,
-      rect.top,
-      rect.width,
-      rect.height + TopBarFrost.fadeBelow,
-    );
-    context.canvas.drawRect(
-      faded,
-      Paint()
-        ..shader = _fade(
-          rect.height,
-          TopBarFrost.fadeBelow,
-          _color.a * t,
-        ).createShader(faded),
-    );
-    return;
-    // Blur and fill grow together, so the frost never pops in.
-    final sigma = _sigma * t;
+    if (t <= 0) {
+      _clip.layer = null;
+      _backdrop.layer = null;
+      return;
+    }
+    if (!_blur) {
+      _clip.layer = null;
+      _backdrop.layer = null;
+      final rect = offset & size;
+      final faded = Rect.fromLTWH(
+        rect.left,
+        rect.top,
+        rect.width,
+        rect.height + TopBarFrost.fadeBelow,
+      );
+      context.canvas.drawRect(
+        faded,
+        Paint()
+          ..shader = _fade(
+            rect.height,
+            TopBarFrost.fadeBelow,
+            _color.a * t,
+          ).createShader(faded),
+      );
+      return;
+    }
+    // Safe frosted blur over the top bar WITHOUT BlendMode.dstIn offscreen
+    // saveLayer readback (prevents Mali/Pixel 8a Vulkan watchdog freezes while
+    // keeping the frosted glass blur visible across all screens).
+    final sigma = (_sigma * 0.75 * t).clamp(0.5, 14.0);
     final fill = _color.withValues(
       alpha: _color.a * TopBarFrost.frostedOpacity * t,
     );
-    final feathered = Size(size.width, size.height + _feather);
-    final thinning = _fade(size.height, _feather, 1);
     _clip.layer = context.pushClipRect(
       needsCompositing,
       offset,
-      Offset.zero & feathered,
+      Offset.zero & size,
       (context, offset) {
         final backdrop = _backdrop.layer ??= BackdropFilterLayer();
-        backdrop.filter = ImageFilter.blur(sigmaX: sigma, sigmaY: sigma);
+        backdrop.filter = ImageFilter.blur(
+          sigmaX: sigma,
+          sigmaY: sigma,
+          tileMode: TileMode.clamp,
+        );
         context.pushLayer(backdrop, (context, offset) {
-          final rect = offset & feathered;
-          // The frosted copy thins out downwards, so the page under it
-          // comes back sharp by degrees instead of at a line.
-          context.canvas
-            ..drawRect(rect, Paint()..color = fill)
-            ..drawRect(
-              rect,
-              Paint()
-                ..blendMode = BlendMode.dstIn
-                ..shader = thinning.createShader(rect),
-            );
+          context.canvas.drawRect(offset & size, Paint()..color = fill);
         }, offset);
       },
       oldLayer: _clip.layer,

@@ -162,7 +162,13 @@ class _ExpressivePlaybackTransportState
           }
         }
         final scheme = widget.colorScheme;
-        final sideBackground = widget.sideFill ?? scheme.secondaryContainer;
+        // Richer themed secondary fill matching Pixel Player's vivid transport buttons.
+        final themedSide = Color.lerp(
+          scheme.secondaryContainer,
+          scheme.primary,
+          scheme.brightness == Brightness.dark ? 0.30 : 0.22,
+        )!;
+        final sideBackground = widget.sideFill ?? themedSide;
         final sideForeground = widget.sideFill == null
             ? scheme.onSecondaryContainer
             : scheme.onSurface;

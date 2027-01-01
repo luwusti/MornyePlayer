@@ -542,9 +542,9 @@ class RenderHeroSliver extends RenderSliver
     switch (m.form) {
       case CollectionForm.over:
         if (_kind == HeroPictureKind.cover) {
-          // Lift title + artist pill into the cover's lower gradient fade
+          // Lift title + artist pill + metadata higher into the cover gradient
           // (matching Pixel Player's centered album/song hero layout).
-          _titleTop = math.max(m.barBottom + 12, _foot - 52);
+          _titleTop = math.max(m.barBottom + 16, _foot - 108);
           _rowTop = _titleTop + title.height + 8;
           extent = _rowTop + _rowHeight + 16;
         } else {

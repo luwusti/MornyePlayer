@@ -619,6 +619,151 @@ extension _QueueTabFilterWidgets on _QueueTabState {
           final containerColor = isDark
               ? Color.lerp(colorScheme.surface, Colors.black, 0.26)!
               : colorScheme.surfaceContainerLow;
+          final toolBg = Color.lerp(
+            colorScheme.secondaryContainer,
+            colorScheme.primary,
+            isDark ? 0.24 : 0.16,
+          )!;
+          final showShuffleBtn = filterMode != 'playlists';
+          final showLocateBtn = filterMode == 'all' || filterMode == 'singles';
+          final showViewBtn = filterMode != 'playlists';
+          final isGrid = historyViewMode == 'grid';
+
+          Widget pixelToolbar() => Padding(
+            padding: EdgeInsets.fromLTRB(
+              14 + wideListInset(context),
+              14,
+              14 + wideListInset(context),
+              8,
+            ),
+            child: Row(
+              children: [
+                if (showShuffleBtn)
+                  Material(
+                    color: colorScheme.primary,
+                    borderRadius: BorderRadius.circular(999),
+                    clipBehavior: Clip.antiAlias,
+                    child: InkWell(
+                      onTap: shuffleSongs,
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 18,
+                          vertical: 11,
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(
+                              Icons.shuffle_rounded,
+                              size: 18,
+                              color: colorScheme.onPrimary,
+                            ),
+                            const SizedBox(width: 8),
+                            Text(
+                              'Aleatorio',
+                              style: TextStyle(
+                                fontFamily: 'Google Sans Flex',
+                                fontSize: 14,
+                                fontWeight: FontWeight.w700,
+                                color: colorScheme.onPrimary,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                const Spacer(),
+                if (showLocateBtn) ...[
+                  Material(
+                    color: toolBg,
+                    shape: const CircleBorder(),
+                    clipBehavior: Clip.antiAlias,
+                    child: InkWell(
+                      onTap: () {
+                        final current =
+                            ref.read(currentMediaItemProvider).value;
+                        if (current == null) return;
+                        final idx = allFilteredUnifiedItems.indexWhere(
+                          (item) => mediaItemPlaysRow(
+                            current,
+                            libraryPlaybackKey(item),
+                          ),
+                        );
+                        if (idx < 0) return;
+                        final sc = PrimaryScrollController.maybeOf(context);
+                        if (sc != null && sc.hasClients) {
+                          final target = (idx * 74.0).clamp(
+                            0.0,
+                            sc.position.maxScrollExtent,
+                          );
+                          sc.animateTo(
+                            target,
+                            duration: const Duration(milliseconds: 420),
+                            curve: Curves.easeOutCubic,
+                          );
+                        }
+                      },
+                      child: SizedBox(
+                        width: 42,
+                        height: 42,
+                        child: Icon(
+                          Icons.my_location_rounded,
+                          size: 20,
+                          color: colorScheme.onSecondaryContainer,
+                        ),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 6),
+                ],
+                if (showViewBtn) ...[
+                  Material(
+                    color: toolBg,
+                    borderRadius: BorderRadius.circular(13),
+                    clipBehavior: Clip.antiAlias,
+                    child: InkWell(
+                      onTap: () {
+                        ref
+                            .read(settingsProvider.notifier)
+                            .setHistoryViewMode(isGrid ? 'list' : 'grid');
+                      },
+                      child: SizedBox(
+                        width: 42,
+                        height: 42,
+                        child: Icon(
+                          isGrid
+                              ? Icons.view_agenda_outlined
+                              : Icons.grid_view_rounded,
+                          size: 20,
+                          color: colorScheme.onSecondaryContainer,
+                        ),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 6),
+                ],
+                Material(
+                  color: toolBg,
+                  borderRadius: BorderRadius.circular(13),
+                  clipBehavior: Clip.antiAlias,
+                  child: InkWell(
+                    onTap: () => _showSortSheet(context),
+                    child: SizedBox(
+                      width: 42,
+                      height: 42,
+                      child: Icon(
+                        Icons.sort_rounded,
+                        size: 20,
+                        color: colorScheme.onSecondaryContainer,
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          );
+
           return CustomScrollView(
             keyboardDismissBehavior: searchedListKeyboard,
             scrollCacheExtent:
@@ -639,7 +784,7 @@ extension _QueueTabFilterWidgets on _QueueTabState {
                     ),
                     sliver: SliverMainAxisGroup(
                       slivers: [
-                        const SliverToBoxAdapter(child: SizedBox(height: 8)),
+                        SliverToBoxAdapter(child: pixelToolbar()),
                         ...slivers,
                       ],
                     ),
