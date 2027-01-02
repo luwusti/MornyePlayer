@@ -876,10 +876,9 @@ class RenderHeroSliver extends RenderSliver
     final cover = kind == HeroPictureKind.cover;
     final corner = math.min(HeroMetrics.corner, side * 0.27);
     final narrow = m.side < _width - 1;
-    final outline = (
     final hasMain = _part(HeroSlot.main) != null;
     final effectiveBite = hasMain ? bite : 0.0;
-    final outline = _HeroOutline(
+    final outline = (
       center: _pictureRect.center,
       half: cover ? side / 2 : side * 0.476,
       top: narrow ? corner : corner * segment(along, 0, 0.12),
