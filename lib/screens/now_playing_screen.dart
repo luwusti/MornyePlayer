@@ -19,7 +19,7 @@ import 'package:mornye/screens/track_metadata_screen.dart';
 import 'package:mornye/screens/local_album_screen.dart';
 import 'package:mornye/services/library_database.dart';
 import 'package:mornye/models/library_database_models.dart'
-    show DownloadHistoryItem, LocalLibraryItem;
+    show LocalLibraryItem;
 import 'package:mornye/providers/music_player_provider.dart';
 import 'package:mornye/providers/runtime_profile_provider.dart';
 import 'package:mornye/providers/settings_provider.dart';
@@ -1688,37 +1688,7 @@ class _NowPlayingScreenState extends ConsumerState<NowPlayingScreen> {
     required String source,
   }) async {
     final cleanPath = source.startsWith('EXISTS:') ? source.substring(7) : source;
-    LocalLibraryItem? localItem;
-    DownloadHistoryItem? historyItem;
-    if (cleanPath.isNotEmpty) {
-      try {
-        final localRow = await LibraryDatabase.instance.getLocalByFilePath(
-          cleanPath,
-        );
-        if (localRow != null) localItem = LocalLibraryItem.fromJson(localRow);
-      } catch (_) {}
-      if (localItem == null) {
-        try {
-          final dlRow = await LibraryDatabase.instance.getByFilePath(cleanPath);
-          if (dlRow != null) historyItem = DownloadHistoryItem.fromJson(dlRow);
-        } catch (_) {}
-      }
-    }
-    if (!mounted) return;
-    if (localItem != null) {
-      await Navigator.of(context).push(
-        _pixelSlideRoute<void>(TrackMetadataScreen(localItem: localItem)),
-      );
-      return;
-    }
-    if (historyItem != null) {
-      await Navigator.of(context).push(
-        _pixelSlideRoute<void>(TrackMetadataScreen(item: historyItem)),
-      );
-      return;
-    }
-    // Fallback to synthetic local item so it still opens the real song details screen.
-    final fallback = LocalLibraryItem(
+    final item = LocalLibraryItem(
       id: mediaItem.id,
       trackName: mediaItem.title,
       artistName: mediaItem.artist ?? '',
@@ -1730,8 +1700,9 @@ class _NowPlayingScreenState extends ConsumerState<NowPlayingScreen> {
       duration: mediaItem.duration?.inSeconds,
       scannedAt: DateTime.now(),
     );
+    if (!mounted) return;
     await Navigator.of(context).push(
-      _pixelSlideRoute<void>(TrackMetadataScreen(localItem: fallback)),
+      _pixelSlideRoute<void>(TrackMetadataScreen(localItem: item)),
     );
   }
 
@@ -2989,24 +2960,13 @@ class _NowPlayingScreenState extends ConsumerState<NowPlayingScreen> {
   }) async {
     final albumName = (mediaItem.album ?? '').trim();
     final artistName = (mediaItem.artist ?? '').trim();
-    final cleanPath = source.startsWith('EXISTS:') ? source.substring(7) : source;
     if (albumName.isNotEmpty) {
       try {
-        String? albumKey;
-        if (cleanPath.isNotEmpty) {
-          final localRow = await LibraryDatabase.instance.getLocalByFilePath(
-            cleanPath,
-          );
-          if (localRow != null) {
-            final local = LocalLibraryItem.fromJson(localRow);
-            albumKey = LibraryDatabase.albumKeyFor(
-              local.albumName,
-              local.albumArtist,
-              local.artistName,
-            );
-          }
-        }
-        albumKey ??= LibraryDatabase.albumKeyFor(albumName, null, artistName);
+        final albumKey = LibraryDatabase.albumKeyFor(
+          albumName,
+          null,
+          artistName,
+        );
         final rows = await LibraryDatabase.instance
             .getQueueLocalAlbumTracksByKey(albumKey);
         if (rows.isNotEmpty && mounted) {

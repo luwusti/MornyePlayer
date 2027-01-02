@@ -158,7 +158,7 @@ class _AppOpeningState extends ConsumerState<AppOpening>
       final profile =
           ref.read(userProfileProvider).value ??
           await ref.read(userProfileProvider.future);
-      final path = profile.photoPath;
+      final path = profile?.photoPath;
       if (path == null || path.isEmpty) return;
       final file = File(path);
       if (!await file.exists()) return;
