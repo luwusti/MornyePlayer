@@ -877,6 +877,9 @@ class RenderHeroSliver extends RenderSliver
     final corner = math.min(HeroMetrics.corner, side * 0.27);
     final narrow = m.side < _width - 1;
     final outline = (
+    final hasMain = _part(HeroSlot.main) != null;
+    final effectiveBite = hasMain ? bite : 0.0;
+    final outline = _HeroOutline(
       center: _pictureRect.center,
       half: cover ? side / 2 : side * 0.476,
       top: narrow ? corner : corner * segment(along, 0, 0.12),
@@ -884,14 +887,14 @@ class RenderHeroSliver extends RenderSliver
       melt: cover ? smooth(segment(along, 0.55, 1)) : 1.0,
       turn: along * (cover ? 1.4 : 1.6) + pull * 0.004,
       biteCenter: Offset(_mirror(center.dx, 0), center.dy),
-      biteRadius: bite,
+      biteRadius: effectiveBite,
     );
     double round(double corner) => mix(corner, outline.half, outline.melt);
     _pictureCorners = BorderRadius.vertical(
       top: Radius.circular(round(outline.top)),
       bottom: Radius.circular(round(outline.bottom)),
     );
-    _bite = (center: outline.biteCenter, radius: bite);
+    _bite = hasMain ? (center: outline.biteCenter, radius: effectiveBite) : null;
     // In the bar, or beside the songs, a scroll asks for the same one again.
     if (_picturePath != null && outline == _outline) return;
     _outline = outline;
@@ -942,12 +945,14 @@ class RenderHeroSliver extends RenderSliver
   void paint(PaintingContext context, Offset offset) {
     if (geometry?.visible != true) return;
     _paintPart(context, offset, HeroSlot.clock);
+    // Paint the cover + its bottom fade gradient FIRST so title, artist pill,
+    // metadata, and action buttons always sit cleanly ON TOP of the gradient!
+    _paintPicture(context, offset);
     _paintPart(context, offset, HeroSlot.details);
     _paintPart(context, offset, HeroSlot.row);
     _paintPart(context, offset, HeroSlot.figure);
     if (!_titleTravels) _paintPart(context, offset, HeroSlot.title);
     if (_bar > 0) _paintBar(context.canvas, offset);
-    _paintPicture(context, offset);
     paintShade(context.canvas, offset, _width);
     if (_titleTravels) _paintPart(context, offset, HeroSlot.title);
     _paintPart(context, offset, HeroSlot.barTitle);

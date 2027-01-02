@@ -851,60 +851,30 @@ class _OpeningPainter extends CustomPainter {
 
   void _paintMark(Canvas canvas, Offset middle, double tone, double flown) {
     final t = opening.at;
-    final landing = opening.landing;
     final there = flown.clamp(0.0, 1.0);
-    final rest = 1 - smooth(opening.ready / .2);
     final dip = math.sin(segment(t, 0, opening.leaves + .06) * math.pi);
-    var center = middle;
-    var height = _markHeight * (1 - .09 * dip);
-    if (landing != null) {
-      final to = landing.rect.center;
-      center = Offset(
-        mix(middle.dx, to.dx, flown),
-        mix(middle.dy, to.dy, mix(flown, there * there, .35)),
-      );
-      height = mix(height, landing.height, there);
-    }
-    // It takes the page's colour once the field has opened behind it.
-    final passed =
-        smooth(segment(tone - (center - middle).distance, -30, 34)) *
-        smooth(segment(tone, 60, 130));
-    var color = Color.lerp(
-      opening.icon.mark,
-      landing?.color ?? opening.scheme.onSurface,
-      passed,
-    )!;
-    switch (landing?.place) {
-      case null:
-        color = color.withValues(alpha: 1 - smooth(segment(t, .4, .7)));
-      case OpeningPlace.tab:
-        color = color.withValues(
-          alpha: color.a * (1 - smooth(segment(flown, .7, .92)) * passed),
-        );
-      case OpeningPlace.icon:
-        final tile = smooth(segment(flown, .35, .85)) * passed;
-        final side = height / AppIconMark.markHeight * (.7 + .3 * tile);
-        canvas.drawRRect(
-          RRect.fromRectAndRadius(
-            Rect.fromCenter(center: center, width: side, height: side),
-            Radius.circular(AppIconMark.cornerRadius(side)),
-          ),
-          Paint()
-            ..color = AppIconVariant.brand.background.withValues(alpha: tile),
-        );
-        color = Color.lerp(color, AppIconVariant.brand.mark, tile)!;
-      case OpeningPlace.home:
-    }
-    // Draw the user's circular profile photo with the exact fluid entrance
-    // animation into Home instead of the animated Mornye mark.
-    final diameter = height * 1.35;
+    // Fly the user's circular profile photo with a spring bounce straight to
+    // the top-right HomeProfileButton slot (never down to the bottom bar, and
+    // always strictly 1:1 circular without stretching).
+    final screenWidth = middle.dx * 2;
+    final targetCenter = Offset(screenWidth - 36.0, 62.0);
+    final eased = Curves.easeOutBack.transform(there).clamp(0.0, 1.06);
+    final center = Offset(
+      mix(middle.dx, targetCenter.dx, eased),
+      mix(middle.dy, targetCenter.dy, eased),
+    );
+    final startDiameter = _markHeight * 1.45 * (1 - .08 * dip);
+    final endDiameter = 36.0;
+    final diameter = mix(startDiameter, endDiameter, there);
+    final fadeOut = 1.0 - smooth(segment(there, 0.88, 1.0));
+    final alpha = fadeOut.clamp(0.0, 1.0);
+    if (alpha <= 0.01) return;
+
     final rect = Rect.fromCenter(
       center: center,
       width: diameter,
       height: diameter,
     );
-    final alpha = color.a.clamp(0.0, 1.0);
-    if (alpha <= 0.01) return;
     final avatar = opening.avatarImage;
     canvas.save();
     canvas.clipPath(Path()..addOval(rect));

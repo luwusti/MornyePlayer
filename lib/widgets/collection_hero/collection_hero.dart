@@ -446,7 +446,8 @@ class _CollectionHeroState extends State<CollectionHero>
                 builder: (context) {
                   final pic = widget.picture(context, side);
                   if (form != CollectionForm.over ||
-                      widget.kind != HeroPictureKind.cover) {
+                      (widget.kind != HeroPictureKind.cover &&
+                          widget.kind != HeroPictureKind.portrait)) {
                     return pic;
                   }
                   return Stack(
@@ -511,9 +512,10 @@ class _CollectionHeroState extends State<CollectionHero>
           if (actions != null) ...{
             HeroSlot.row: scope(HeroPlace.row, actions),
             // Remove the big wavy corner Play button & cover cutout on cover
-            // heroes; Play now lives in the connected Pixel Player pill row.
+            // and artist heroes; Play lives in the connected Pixel Player pill row.
             if (!(form == CollectionForm.over &&
-                widget.kind == HeroPictureKind.cover))
+                (widget.kind == HeroPictureKind.cover ||
+                    widget.kind == HeroPictureKind.portrait)))
               HeroSlot.main: scope(
                 HeroPlace.corner,
                 RepaintBoundary(child: actions),

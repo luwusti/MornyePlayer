@@ -1422,75 +1422,68 @@ class AlbumPlayActions extends StatelessWidget {
           onPressed: onPlay,
         );
       case HeroPlace.row:
-        // Pixel Player connected [Shuffle | Play] pill bar under the hero text.
+        // Pixel Player connected [Shuffle | Play] pill bar with bouncy Play/Pause.
         if (heroScope!.form == CollectionForm.over) {
-          final themedTonal = Color.lerp(
-            scheme.secondaryContainer,
-            scheme.primary,
-            scheme.brightness == Brightness.dark ? 0.30 : 0.22,
-          )!;
+          final darkThemed = Color.alphaBlend(
+            scheme.primary.withValues(alpha: 0.24),
+            scheme.surfaceContainerHigh,
+          );
           return Row(
             mainAxisSize: MainAxisSize.min,
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
               if (showShuffle) ...[
-                Material(
-                  color: themedTonal,
+                _BouncyPillButton(
+                  color: darkThemed,
                   borderRadius: const BorderRadius.horizontal(
                     left: Radius.circular(24),
                     right: Radius.circular(10),
                   ),
-                  clipBehavior: Clip.antiAlias,
-                  child: InkWell(
-                    onTap: onShuffle,
-                    child: SizedBox(
-                      width: 54,
-                      height: 48,
-                      child: Icon(
-                        Icons.shuffle_rounded,
-                        size: 22,
-                        color: scheme.onSecondaryContainer,
-                      ),
+                  onTap: onShuffle,
+                  child: const SizedBox(
+                    width: 54,
+                    height: 48,
+                    child: Icon(
+                      Icons.shuffle_rounded,
+                      size: 22,
+                      color: Colors.white,
                     ),
                   ),
                 ),
                 const SizedBox(width: 4),
               ],
-              Material(
+              _BouncyPillButton(
                 color: scheme.primary,
                 borderRadius: BorderRadius.horizontal(
                   left: Radius.circular(showShuffle ? 10 : 24),
                   right: const Radius.circular(24),
                 ),
-                clipBehavior: Clip.antiAlias,
-                child: InkWell(
-                  onTap: onPlay,
-                  child: Container(
-                    height: 48,
-                    padding: const EdgeInsets.symmetric(horizontal: 28),
-                    alignment: Alignment.center,
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Icon(
-                          isPlaying
-                              ? Icons.pause_rounded
-                              : Icons.play_arrow_rounded,
-                          size: 22,
+                onTap: onPlay,
+                child: Container(
+                  height: 48,
+                  padding: const EdgeInsets.symmetric(horizontal: 28),
+                  alignment: Alignment.center,
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(
+                        isPlaying
+                            ? Icons.pause_rounded
+                            : Icons.play_arrow_rounded,
+                        size: 22,
+                        color: scheme.onPrimary,
+                      ),
+                      const SizedBox(width: 8),
+                      Text(
+                        playLabel,
+                        style: TextStyle(
+                          fontFamily: 'Google Sans Flex',
+                          fontSize: 15,
+                          fontWeight: FontWeight.w600,
                           color: scheme.onPrimary,
                         ),
-                        const SizedBox(width: 8),
-                        Text(
-                          playLabel,
-                          style: TextStyle(
-                            fontFamily: 'Google Sans Flex',
-                            fontSize: 15,
-                            fontWeight: FontWeight.w700,
-                            color: scheme.onPrimary,
-                          ),
-                        ),
-                      ],
-                    ),
+                      ),
+                    ],
                   ),
                 ),
               ),
@@ -2347,6 +2340,51 @@ class HeaderMetaItem extends StatelessWidget {
         if (expandable)
           AppIcon(Icons.expand_more, size: 16, color: textStyle.color),
       ],
+    );
+  }
+}
+
+/// Spring-bouncy pill button for Album and Song Play/Shuffle actions.
+class _BouncyPillButton extends StatefulWidget {
+  const _BouncyPillButton({
+    required this.color,
+    required this.borderRadius,
+    required this.onTap,
+    required this.child,
+  });
+
+  final Color color;
+  final BorderRadius borderRadius;
+  final VoidCallback? onTap;
+  final Widget child;
+
+  @override
+  State<_BouncyPillButton> createState() => _BouncyPillButtonState();
+}
+
+class _BouncyPillButtonState extends State<_BouncyPillButton> {
+  bool _pressed = false;
+
+  @override
+  Widget build(BuildContext context) {
+    return GestureDetector(
+      onTapDown: (_) => setState(() => _pressed = true),
+      onTapUp: (_) => setState(() => _pressed = false),
+      onTapCancel: () => setState(() => _pressed = false),
+      child: AnimatedScale(
+        scale: _pressed ? 0.92 : 1.0,
+        duration: Duration(milliseconds: _pressed ? 90 : 220),
+        curve: _pressed ? Curves.easeOut : Curves.easeOutBack,
+        child: Material(
+          color: widget.color,
+          borderRadius: widget.borderRadius,
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            onTap: widget.onTap,
+            child: widget.child,
+          ),
+        ),
+      ),
     );
   }
 }

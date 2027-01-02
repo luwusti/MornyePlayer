@@ -1018,14 +1018,11 @@ class _NowPlayingScreenState extends ConsumerState<NowPlayingScreen> {
                         padding: EdgeInsets.zero,
                         iconSize: 22,
                         style: IconButton.styleFrom(
-                          backgroundColor: Color.lerp(
-                            colorScheme.secondaryContainer,
-                            colorScheme.primary,
-                            colorScheme.brightness == Brightness.dark
-                                ? 0.30
-                                : 0.22,
+                          backgroundColor: Color.alphaBlend(
+                            colorScheme.primary.withValues(alpha: 0.22),
+                            colorScheme.surfaceContainerHigh,
                           ),
-                          foregroundColor: colorScheme.onSecondaryContainer,
+                          foregroundColor: Colors.white,
                           minimumSize: const Size.square(38),
                           shape: const CircleBorder(),
                         ),
@@ -1059,14 +1056,11 @@ class _NowPlayingScreenState extends ConsumerState<NowPlayingScreen> {
                             padding: EdgeInsets.zero,
                             iconSize: 20,
                             style: IconButton.styleFrom(
-                              backgroundColor: Color.lerp(
-                                colorScheme.secondaryContainer,
-                                colorScheme.primary,
-                                colorScheme.brightness == Brightness.dark
-                                    ? 0.30
-                                    : 0.22,
+                              backgroundColor: Color.alphaBlend(
+                                colorScheme.primary.withValues(alpha: 0.22),
+                                colorScheme.surfaceContainerHigh,
                               ),
-                              foregroundColor: colorScheme.onSecondaryContainer,
+                              foregroundColor: Colors.white,
                               minimumSize: const Size.square(38),
                               shape: const CircleBorder(),
                             ),
@@ -1314,17 +1308,16 @@ class _NowPlayingScreenState extends ConsumerState<NowPlayingScreen> {
                                     vertical: 6,
                                   ),
                                   decoration: BoxDecoration(
-                                    color: Color.lerp(
-                                      colorScheme.secondaryContainer,
-                                      colorScheme.primary,
-                                      colorScheme.brightness == Brightness.dark
-                                          ? 0.28
-                                          : 0.20,
+                                    color: Color.alphaBlend(
+                                      colorScheme.primary.withValues(
+                                        alpha: 0.22,
+                                      ),
+                                      colorScheme.surfaceContainerHigh,
                                     ),
                                     borderRadius: BorderRadius.circular(999),
                                     border: Border.all(
                                       color: colorScheme.primary
-                                          .withValues(alpha: 0.24),
+                                          .withValues(alpha: 0.18),
                                     ),
                                   ),
                                   child: Row(

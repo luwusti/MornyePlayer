@@ -432,7 +432,6 @@ class _LocalAlbumScreenState extends ConsumerState<LocalAlbumScreen>
             hasCover: coverPath != null,
             hasMotion: hasMotion,
           ),
-          albumGapMenuActions(context, ref, _gap),
           ?transfers,
         ],
       ),
@@ -493,8 +492,8 @@ class _LocalAlbumScreenState extends ConsumerState<LocalAlbumScreen>
           if (!_loadingTracks)
             albumActions.footer(
               LibraryItemSource.local,
-              gap,
-              showRelated: !showsSelectionBar,
+              null,
+              showRelated: false,
             ),
         ],
       ],

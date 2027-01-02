@@ -17,26 +17,20 @@ extension _QueueTabCovers on _QueueTabState {
   bool _coverLibrary(BuildContext context) =>
       widget.librarySection == null && materialRefreshedLayout(context);
 
-  /// Makes [change] with the covers on screen travelling to where it shows
-  /// them. See [CoverRestackState.run].
+  /// Switch Library tabs/views immediately without freezing covers in a slow
+  /// restack flight (eliminates hanging covers between Songs/Albums/Artists).
   void _restackCovers(
     VoidCallback change, {
     bool leave = true,
     bool expectsChange = false,
     VoidCallback? laidOut,
   }) {
-    final restack = _restack.currentState;
-    if (restack == null || !_coverLibrary(context)) {
-      change();
-      return;
+    change();
+    if (laidOut != null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) laidOut();
+      });
     }
-    restack.run(
-      change,
-      leave: leave,
-      expectsChange: expectsChange,
-      patience: Duration(milliseconds: expectsChange ? 400 : 260),
-      laidOut: laidOut,
-    );
   }
 
   // ---------------------------------------------------------------- Columns

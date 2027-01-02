@@ -346,13 +346,12 @@ class RenderTopBarFrost extends RenderBox {
       );
       return;
     }
-    // Safe frosted blur over the top bar WITHOUT BlendMode.dstIn offscreen
-    // saveLayer readback (prevents Mali/Pixel 8a Vulkan watchdog freezes while
-    // keeping the frosted glass blur visible across all screens).
-    final sigma = (_sigma * 0.75 * t).clamp(0.5, 14.0);
-    final fill = _color.withValues(
-      alpha: _color.a * TopBarFrost.frostedOpacity * t,
-    );
+    // Safe frosted blur over the top bar + smooth surface opacity fade below it
+    // (no BlendMode.dstIn saveLayer readback so Pixel 8a never freezes, and no
+    // hard bottom edge or blur dip when scrolling).
+    final sigma = (_sigma * 0.85 * t).clamp(2.0, 14.0);
+    final fillAlpha = (_color.a * TopBarFrost.frostedOpacity * t).clamp(0.0, 1.0);
+    final rect = offset & size;
     _clip.layer = context.pushClipRect(
       needsCompositing,
       offset,
@@ -365,10 +364,43 @@ class RenderTopBarFrost extends RenderBox {
           tileMode: TileMode.clamp,
         );
         context.pushLayer(backdrop, (context, offset) {
-          context.canvas.drawRect(offset & size, Paint()..color = fill);
+          final r = offset & size;
+          context.canvas.drawRect(
+            r,
+            Paint()
+              ..shader = LinearGradient(
+                begin: Alignment.topCenter,
+                end: Alignment.bottomCenter,
+                colors: [
+                  _color.withValues(alpha: fillAlpha),
+                  _color.withValues(alpha: fillAlpha * 0.65),
+                ],
+              ).createShader(r),
+          );
         }, offset);
       },
       oldLayer: _clip.layer,
+    );
+    // Soft opacity fade below the frosted bar so there is never a hard line.
+    final tail = Rect.fromLTWH(
+      rect.left,
+      rect.bottom - 2,
+      rect.width,
+      TopBarFrost.fadeBelow + 6,
+    );
+    context.canvas.drawRect(
+      tail,
+      Paint()
+        ..shader = LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: [
+            _color.withValues(alpha: fillAlpha * 0.65),
+            _color.withValues(alpha: fillAlpha * 0.25),
+            _color.withValues(alpha: 0),
+          ],
+          stops: const [0.0, 0.45, 1.0],
+        ).createShader(tail),
     );
   }
 

@@ -33,8 +33,8 @@ class ExpressiveSeekTrack extends StatefulWidget {
 
   static const double restTrack = 4;
   static const double heldTrack = 7;
-  static const Size restHandle = Size(14, 14);
-  static const Size heldHandle = Size(19, 19);
+  static const Size restHandle = Size(16, 16);
+  static const Size heldHandle = Size(5, 24);
 
   @override
   State<ExpressiveSeekTrack> createState() => _ExpressiveSeekTrackState();
@@ -166,11 +166,21 @@ class _HeldHandleShape extends SliderComponentShape {
     required double textScaleFactor,
     required Size sizeWithOverflow,
   }) {
-    final t = hold.value.clamp(0.0, 1.0);
-    final radius = 7.0 + 2.5 * t;
+    final t = Curves.easeOutCubic.transform(hold.value.clamp(0.0, 1.0));
+    // Morph smoothly from a 16dp circle dot at rest into a 5x24dp vertical
+    // bar handle while the user is dragging/scrubbing.
+    final width = 16.0 + (5.0 - 16.0) * t;
+    final height = 16.0 + (24.0 - 16.0) * t;
+    final radius = (width / 2).clamp(2.5, 8.0);
     final color =
         sliderTheme.thumbColor ?? sliderTheme.activeTrackColor ?? Colors.white;
-    context.canvas.drawCircle(center, radius, Paint()..color = color);
+    context.canvas.drawRRect(
+      RRect.fromRectAndRadius(
+        Rect.fromCenter(center: center, width: width, height: height),
+        Radius.circular(radius),
+      ),
+      Paint()..color = color,
+    );
   }
 }
 

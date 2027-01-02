@@ -183,9 +183,9 @@ class AppSliverHeader extends StatelessWidget {
   /// Under this height a window gives the large title less headroom.
   static const double _lowWindowHeight = 720;
 
-  /// The Material phone's expanded page title: 34/40, bold and tight.
-  static const double _materialTitleSize = 34;
-  static const double _materialTitleLineHeight = 40;
+  /// The Material phone's expanded page title: compact 28/34, bold and tight.
+  static const double _materialTitleSize = 28;
+  static const double _materialTitleLineHeight = 34;
   static const double _materialTitleTracking = -0.8;
 
   static final _titleExtentCache = <Object, Size>{};

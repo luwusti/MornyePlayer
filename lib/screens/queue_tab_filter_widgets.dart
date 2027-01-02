@@ -619,36 +619,116 @@ extension _QueueTabFilterWidgets on _QueueTabState {
           final containerColor = isDark
               ? Color.lerp(colorScheme.surface, Colors.black, 0.26)!
               : colorScheme.surfaceContainerLow;
-          final toolBg = Color.lerp(
-            colorScheme.secondaryContainer,
-            colorScheme.primary,
-            isDark ? 0.24 : 0.16,
-          )!;
+          final toolBg = Color.alphaBlend(
+            colorScheme.primary.withValues(alpha: 0.22),
+            colorScheme.surfaceContainerHigh,
+          );
           final showShuffleBtn = filterMode != 'playlists';
           final showLocateBtn = filterMode == 'all' || filterMode == 'singles';
           final showViewBtn = filterMode != 'playlists';
           final isGrid = historyViewMode == 'grid';
 
+          Widget _buildConnectedToolBtn({
+            required Color color,
+            required IconData icon,
+            required BorderRadius radius,
+            required VoidCallback onTap,
+          }) => Material(
+            color: color,
+            borderRadius: radius,
+            clipBehavior: Clip.antiAlias,
+            child: InkWell(
+              onTap: onTap,
+              child: SizedBox(
+                width: 40,
+                height: 40,
+                child: Icon(icon, size: 20, color: Colors.white),
+              ),
+            ),
+          );
+
+          final rightButtons = <Widget>[
+            if (showLocateBtn)
+              _buildConnectedToolBtn(
+                color: toolBg,
+                icon: Icons.my_location_rounded,
+                radius: const BorderRadius.horizontal(
+                  left: Radius.circular(20),
+                  right: Radius.circular(6),
+                ),
+                onTap: () {
+                  final current = ref.read(currentMediaItemProvider).value;
+                  if (current == null) return;
+                  final idx = allFilteredUnifiedItems.indexWhere(
+                    (item) =>
+                        mediaItemPlaysRow(current, libraryPlaybackKey(item)),
+                  );
+                  if (idx < 0) return;
+                  final sc = PrimaryScrollController.maybeOf(context);
+                  if (sc != null && sc.hasClients) {
+                    final target = (idx * 70.0).clamp(
+                      0.0,
+                      sc.position.maxScrollExtent,
+                    );
+                    sc.animateTo(
+                      target,
+                      duration: const Duration(milliseconds: 380),
+                      curve: Curves.easeOutCubic,
+                    );
+                  }
+                },
+              ),
+            if (showViewBtn)
+              _buildConnectedToolBtn(
+                color: toolBg,
+                icon: isGrid
+                    ? Icons.view_agenda_outlined
+                    : Icons.grid_view_rounded,
+                radius: showLocateBtn
+                    ? BorderRadius.circular(6)
+                    : const BorderRadius.horizontal(
+                        left: Radius.circular(20),
+                        right: Radius.circular(6),
+                      ),
+                onTap: () {
+                  ref
+                      .read(settingsProvider.notifier)
+                      .setHistoryViewMode(isGrid ? 'list' : 'grid');
+                },
+              ),
+            _buildConnectedToolBtn(
+              color: toolBg,
+              icon: Icons.sort_rounded,
+              radius: showViewBtn || showLocateBtn
+                  ? const BorderRadius.horizontal(
+                      left: Radius.circular(6),
+                      right: Radius.circular(20),
+                    )
+                  : BorderRadius.circular(20),
+              onTap: () => _showSortSheet(context),
+            ),
+          ];
+
           Widget pixelToolbar() => Padding(
             padding: EdgeInsets.fromLTRB(
               14 + wideListInset(context),
-              14,
+              12,
               14 + wideListInset(context),
-              8,
+              6,
             ),
             child: Row(
               children: [
                 if (showShuffleBtn)
                   Material(
-                    color: colorScheme.primary,
+                    color: toolBg,
                     borderRadius: BorderRadius.circular(999),
                     clipBehavior: Clip.antiAlias,
                     child: InkWell(
                       onTap: shuffleSongs,
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(
+                      child: const Padding(
+                        padding: EdgeInsets.symmetric(
                           horizontal: 18,
-                          vertical: 11,
+                          vertical: 10,
                         ),
                         child: Row(
                           mainAxisSize: MainAxisSize.min,
@@ -656,16 +736,16 @@ extension _QueueTabFilterWidgets on _QueueTabState {
                             Icon(
                               Icons.shuffle_rounded,
                               size: 18,
-                              color: colorScheme.onPrimary,
+                              color: Colors.white,
                             ),
-                            const SizedBox(width: 8),
+                            SizedBox(width: 8),
                             Text(
                               'Aleatorio',
                               style: TextStyle(
                                 fontFamily: 'Google Sans Flex',
                                 fontSize: 14,
-                                fontWeight: FontWeight.w700,
-                                color: colorScheme.onPrimary,
+                                fontWeight: FontWeight.w500,
+                                color: Colors.white,
                               ),
                             ),
                           ],
@@ -674,91 +754,14 @@ extension _QueueTabFilterWidgets on _QueueTabState {
                     ),
                   ),
                 const Spacer(),
-                if (showLocateBtn) ...[
-                  Material(
-                    color: toolBg,
-                    shape: const CircleBorder(),
-                    clipBehavior: Clip.antiAlias,
-                    child: InkWell(
-                      onTap: () {
-                        final current =
-                            ref.read(currentMediaItemProvider).value;
-                        if (current == null) return;
-                        final idx = allFilteredUnifiedItems.indexWhere(
-                          (item) => mediaItemPlaysRow(
-                            current,
-                            libraryPlaybackKey(item),
-                          ),
-                        );
-                        if (idx < 0) return;
-                        final sc = PrimaryScrollController.maybeOf(context);
-                        if (sc != null && sc.hasClients) {
-                          final target = (idx * 74.0).clamp(
-                            0.0,
-                            sc.position.maxScrollExtent,
-                          );
-                          sc.animateTo(
-                            target,
-                            duration: const Duration(milliseconds: 420),
-                            curve: Curves.easeOutCubic,
-                          );
-                        }
-                      },
-                      child: SizedBox(
-                        width: 42,
-                        height: 42,
-                        child: Icon(
-                          Icons.my_location_rounded,
-                          size: 20,
-                          color: colorScheme.onSecondaryContainer,
-                        ),
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: 6),
-                ],
-                if (showViewBtn) ...[
-                  Material(
-                    color: toolBg,
-                    borderRadius: BorderRadius.circular(13),
-                    clipBehavior: Clip.antiAlias,
-                    child: InkWell(
-                      onTap: () {
-                        ref
-                            .read(settingsProvider.notifier)
-                            .setHistoryViewMode(isGrid ? 'list' : 'grid');
-                      },
-                      child: SizedBox(
-                        width: 42,
-                        height: 42,
-                        child: Icon(
-                          isGrid
-                              ? Icons.view_agenda_outlined
-                              : Icons.grid_view_rounded,
-                          size: 20,
-                          color: colorScheme.onSecondaryContainer,
-                        ),
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: 6),
-                ],
-                Material(
-                  color: toolBg,
-                  borderRadius: BorderRadius.circular(13),
-                  clipBehavior: Clip.antiAlias,
-                  child: InkWell(
-                    onTap: () => _showSortSheet(context),
-                    child: SizedBox(
-                      width: 42,
-                      height: 42,
-                      child: Icon(
-                        Icons.sort_rounded,
-                        size: 20,
-                        color: colorScheme.onSecondaryContainer,
-                      ),
-                    ),
-                  ),
+                Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    for (var i = 0; i < rightButtons.length; i++) ...[
+                      if (i > 0) const SizedBox(width: 3),
+                      rightButtons[i],
+                    ],
+                  ],
                 ),
               ],
             ),
@@ -1713,7 +1716,7 @@ extension _QueueTabFilterWidgets on _QueueTabState {
         ref.watch(settingsProvider.select((s) => s.historyViewMode)) == 'list';
     if (asList) {
       return Padding(
-        padding: const EdgeInsets.symmetric(vertical: 4),
+        padding: const EdgeInsets.symmetric(vertical: 2),
         child: Material(
           color: colorScheme.surfaceContainerHigh,
           borderRadius: BorderRadius.circular(16),
@@ -1743,6 +1746,7 @@ extension _QueueTabFilterWidgets on _QueueTabState {
                           overflow: TextOverflow.ellipsis,
                           style: Theme.of(context).textTheme.bodyLarge
                               ?.copyWith(
+                                fontFamily: 'Google Sans Flex',
                                 fontWeight: FontWeight.w600,
                                 color: colorScheme.onSurface,
                               ),
@@ -1753,20 +1757,14 @@ extension _QueueTabFilterWidgets on _QueueTabState {
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: Theme.of(context).textTheme.bodySmall
-                              ?.copyWith(color: colorScheme.onSurfaceVariant),
+                              ?.copyWith(
+                                fontFamily: 'Google Sans Flex',
+                                color: colorScheme.onSurfaceVariant,
+                              ),
                         ),
                       ],
                     ),
                   ),
-                  if (onPlay != null)
-                    IconButton(
-                      icon: Icon(
-                        Icons.play_arrow_rounded,
-                        color: colorScheme.primary,
-                      ),
-                      onPressed: onPlay,
-                      tooltip: context.l10n.tooltipPlay,
-                    ),
                 ],
               ),
             ),
@@ -1800,7 +1798,7 @@ extension _QueueTabFilterWidgets on _QueueTabState {
                 completeness: completeness,
                 cover: coverWidget ?? _albumPlaceholder(colorScheme),
                 onTap: onTap,
-                onPlay: onPlay,
+                onPlay: null,
               )
             : ClipRRect(
                 borderRadius: BorderRadius.circular(14),

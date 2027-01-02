@@ -712,8 +712,13 @@ class MaterialPlayerLayout extends StatelessWidget {
                                                 context,
                                               ).textTheme.headlineSmall)
                                         ?.copyWith(
+                                          fontFamily: 'Google Sans Flex',
                                           fontWeight: FontWeight.bold,
-                                          color: colorScheme.onSurface,
+                                          color: Color.lerp(
+                                            colorScheme.onSurface,
+                                            colorScheme.primary,
+                                            0.32,
+                                          ),
                                           height: 1.15,
                                         ),
                               ),
@@ -761,13 +766,10 @@ class MaterialPlayerLayout extends StatelessWidget {
                     _band(
                       Material(
                         color: showLyrics
-                            ? colorScheme.primaryContainer
-                            : Color.lerp(
-                                colorScheme.secondaryContainer,
-                                colorScheme.primary,
-                                colorScheme.brightness == Brightness.dark
-                                    ? 0.30
-                                    : 0.22,
+                            ? colorScheme.primary
+                            : Color.alphaBlend(
+                                colorScheme.primary.withValues(alpha: 0.22),
+                                colorScheme.surfaceContainerHigh,
                               ),
                         borderRadius: BorderRadius.circular(16),
                         child: InkWell(
@@ -781,8 +783,8 @@ class MaterialPlayerLayout extends StatelessWidget {
                                   : Icons.lyrics_outlined,
                               size: 22,
                               color: showLyrics
-                                  ? colorScheme.onPrimaryContainer
-                                  : colorScheme.onSecondaryContainer,
+                                  ? colorScheme.onPrimary
+                                  : Colors.white,
                             ),
                           ),
                         ),
@@ -991,8 +993,10 @@ class _ArtworkSwipeCarousel extends StatefulWidget {
 class _ArtworkSwipeCarouselState extends State<_ArtworkSwipeCarousel>
     with SingleTickerProviderStateMixin {
   static const _gap = 14.0;
+  static const _edgeMargin = 64.0;
   late final _controller = AnimationController.unbounded(vsync: this);
   double _drag = 0;
+  bool _tracking = false;
 
   double get _step => math.max(120.0, widget.side + _gap);
 
@@ -1001,6 +1005,7 @@ class _ArtworkSwipeCarouselState extends State<_ArtworkSwipeCarousel>
     super.didUpdateWidget(oldWidget);
     if (oldWidget.mediaId != widget.mediaId) {
       _drag = 0;
+      _tracking = false;
       _controller.value = 0;
     }
   }
@@ -1011,7 +1016,19 @@ class _ArtworkSwipeCarouselState extends State<_ArtworkSwipeCarousel>
     super.dispose();
   }
 
+  void _onDragStart(DragStartDetails details) {
+    final width = MediaQuery.sizeOf(context).width;
+    final x = details.globalPosition.dx;
+    if (x < _edgeMargin || x > width - _edgeMargin) {
+      _tracking = false;
+      return;
+    }
+    _tracking = true;
+    _drag = 0;
+  }
+
   void _onDragUpdate(DragUpdateDetails details) {
+    if (!_tracking) return;
     final delta = details.primaryDelta ?? 0;
     final nextDrag = _drag + delta;
     final hasLeft = widget.prevCover != null;
@@ -1028,6 +1045,8 @@ class _ArtworkSwipeCarouselState extends State<_ArtworkSwipeCarousel>
   }
 
   void _onDragEnd(DragEndDetails details) {
+    if (!_tracking) return;
+    _tracking = false;
     final velocity = details.primaryVelocity ?? 0;
     final offset = _controller.value;
     final threshold = widget.side * 0.22;
@@ -1068,6 +1087,8 @@ class _ArtworkSwipeCarouselState extends State<_ArtworkSwipeCarousel>
   }
 
   void _onDragCancel() {
+    if (!_tracking) return;
+    _tracking = false;
     _drag = 0;
     _controller.animateTo(
       0,
@@ -1079,6 +1100,7 @@ class _ArtworkSwipeCarouselState extends State<_ArtworkSwipeCarousel>
   @override
   Widget build(BuildContext context) => GestureDetector(
     behavior: HitTestBehavior.translucent,
+    onHorizontalDragStart: _onDragStart,
     onHorizontalDragUpdate: _onDragUpdate,
     onHorizontalDragEnd: _onDragEnd,
     onHorizontalDragCancel: _onDragCancel,

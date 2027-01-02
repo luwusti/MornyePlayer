@@ -135,9 +135,9 @@ class TrackCardSegment extends InheritedWidget {
     final tokens = context.tokens;
     return EdgeInsets.fromLTRB(
       tokens.gapLg,
-      segment.first ? tokens.gapXs : 4,
+      segment.first ? tokens.gapXs : 2,
       tokens.gapLg,
-      segment.last ? tokens.gapXs : 4,
+      segment.last ? tokens.gapXs : 2,
     );
   }
 
@@ -519,20 +519,24 @@ class TrackCard extends StatelessWidget {
         ? null
         : material
         ? Theme(
-            data: trailingTheme,
+            data: trailingTheme.copyWith(
+              iconTheme: const IconThemeData(color: Colors.white),
+            ),
             child: Container(
-              width: 38,
-              height: 38,
+              width: 36,
+              height: 36,
               alignment: Alignment.center,
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
-                color: Color.lerp(
-                  colorScheme.secondaryContainer,
-                  colorScheme.primary,
-                  0.18,
-                )!.withValues(alpha: 0.65),
+                color: Color.alphaBlend(
+                  colorScheme.primary.withValues(alpha: 0.22),
+                  colorScheme.surfaceContainerHigh,
+                ),
               ),
-              child: trailing!,
+              child: IconTheme(
+                data: const IconThemeData(color: Colors.white, size: 20),
+                child: trailing!,
+              ),
             ),
           )
         : trailing!;

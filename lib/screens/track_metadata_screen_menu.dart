@@ -158,12 +158,45 @@ extension _TrackMetadataMenu on _TrackMetadataScreenState {
           label: l10n.homeGoToAlbum,
           group: _MenuGroup.go,
           kind: MenuKind.album,
-          onTap: () => navigateToAlbum(
-            screenContext,
-            albumName: albumName,
-            artistName: albumArtist ?? artistName,
-            coverUrl: _coverUrl,
-          ),
+          onTap: () async {
+            final targetArtist = (albumArtist ?? artistName).trim();
+            final albumKey = LibraryDatabase.albumKeyFor(
+              albumName.trim(),
+              albumArtist,
+              artistName,
+            );
+            try {
+              final rows = await LibraryDatabase.instance
+                  .getQueueLocalAlbumTracksByKey(albumKey);
+              if (rows.isNotEmpty && screenContext.mounted) {
+                final tracks = [
+                  for (final r in rows) LocalLibraryItem.fromJson(r),
+                ];
+                await Navigator.of(screenContext).push(
+                  MaterialPageRoute<void>(
+                    builder: (_) => LocalAlbumScreen(
+                      albumName: albumName.trim(),
+                      artistName:
+                          tracks.first.albumArtist?.trim().isNotEmpty == true
+                          ? tracks.first.albumArtist!
+                          : targetArtist,
+                      coverPath: tracks.first.coverPath,
+                      tracks: tracks,
+                    ),
+                  ),
+                );
+                return;
+              }
+            } catch (_) {}
+            if (screenContext.mounted) {
+              navigateToAlbum(
+                screenContext,
+                albumName: albumName,
+                artistName: targetArtist,
+                coverUrl: _coverUrl,
+              );
+            }
+          },
         ),
       _MetadataOption(
         icon: Icons.person_outline,

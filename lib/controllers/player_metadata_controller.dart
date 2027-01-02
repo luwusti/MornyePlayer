@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io';
 
 import 'package:audio_service/audio_service.dart';
 import 'package:flutter/foundation.dart';
@@ -530,18 +531,19 @@ class PlayerMetadataController extends ChangeNotifier {
       _log.w('Failed to read metadata: $error');
       fileMetadata = _fallback;
     }
-    // A song without lyrics of its own shows the .lrc file next to it, read
-    // beside the song itself rather than a resolved copy.
+    // When local .lrc sidecar reading is enabled, prefer a .lrc file next to
+    // the song (especially when it provides synced lyrics or when embedded
+    // lyrics are missing).
     final ownLyrics = fileMetadata['lyrics']?.toString() ?? '';
-    final lrc = hasUsableLyricsContent(ownLyrics)
-        ? null
-        : await _readLrcFile(source);
+    final lrc = await _readLrcFile(source);
     if (_disposed || generation != _generation) return;
     _probePending = false;
     if (probed) _loadedPath = path;
-    _lrcFileLyrics = lrc;
+    final useLrc = lrc != null &&
+        (!hasUsableLyricsContent(ownLyrics) || lrc.contains('['));
+    _lrcFileLyrics = useLrc ? lrc : null;
     final pending = _replaceMetadata(
-      lrc == null ? fileMetadata : {...fileMetadata, 'lyrics': lrc},
+      useLrc ? {...fileMetadata, 'lyrics': lrc} : fileMetadata,
     );
     if (pending != null) await pending;
   }
@@ -554,8 +556,23 @@ class PlayerMetadataController extends ChangeNotifier {
       if (prefs.getBool('pixel_player_read_local_lrc') == false) {
         return null;
       }
-      final raw = await _lrcFile.read(source);
-      return raw != null && hasUsableLyricsContent(raw) ? raw : null;
+      final clean = source.startsWith('EXISTS:') ? source.substring(7) : source;
+      final raw = await _lrcFile.read(clean);
+      if (raw != null && hasUsableLyricsContent(raw)) return raw;
+      // Direct filesystem fallback for .lrc / .LRC beside the audio file.
+      final dot = clean.lastIndexOf('.');
+      final slash = clean.lastIndexOf(RegExp(r'[/\\]'));
+      if (dot > slash && !clean.startsWith('content://')) {
+        final base = clean.substring(0, dot);
+        for (final ext in const ['.lrc', '.LRC']) {
+          final file = File('$base$ext');
+          if (await file.exists()) {
+            final text = await file.readAsString();
+            if (hasUsableLyricsContent(text)) return text;
+          }
+        }
+      }
+      return null;
     } catch (error) {
       _log.w('Could not read the .lrc lyrics: $error');
       return null;

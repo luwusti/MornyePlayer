@@ -11,7 +11,7 @@ extension _HomeTabRecentUI on _HomeTabState {
       widget.mode == HomeTabMode.search;
 
   Widget _buildRecentAccess(_RecentAccessView view, ColorScheme colorScheme) {
-    final items = view.uniqueItems;
+    final items = view.uniqueItems.take(5).toList();
     final layout = _recentAccessAsCards
         ? _RecentLayout.card
         : _plainSearchRows(context)

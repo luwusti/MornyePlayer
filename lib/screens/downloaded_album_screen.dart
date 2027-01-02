@@ -312,7 +312,6 @@ class _DownloadedAlbumScreenState extends ConsumerState<DownloadedAlbumScreen>
               playlistName: albumActions.playlistName,
             ),
             ?transfers,
-            albumGapMenuActions(context, ref, _gap),
           ],
         ),
         slivers: [
@@ -355,8 +354,8 @@ class _DownloadedAlbumScreenState extends ConsumerState<DownloadedAlbumScreen>
           if (!loading)
             albumActions.footer(
               LibraryItemSource.downloaded,
-              gap,
-              showRelated: !showsSelectionBar,
+              null,
+              showRelated: false,
             ),
         ],
         selectionBarBuilder: showsSelectionBar

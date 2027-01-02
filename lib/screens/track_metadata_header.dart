@@ -385,17 +385,100 @@ extension _TrackMetadataHeader on _TrackMetadataScreenState {
         ],
       );
     }
-    // Tablets keep the row the width it has on a phone.
-    return Center(
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 460),
-        child: ExpressiveButtonGroup(
-          flexible: {edit == null ? 0 : 1},
-          spacing: tokens.gapMd,
-          slotWidth: tokens.minTouchTarget,
-          children: [?edit, play, ?queue],
+    // Pixel Player connected [Queue/Shuffle | Edit | Play] pill bar for Song Info.
+    final scheme = HeaderPalette.of(header);
+    final darkThemed = Color.alphaBlend(
+      scheme.primary.withValues(alpha: 0.24),
+      scheme.surfaceContainerHigh,
+    );
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      mainAxisAlignment: MainAxisAlignment.center,
+      children: [
+        if (hasFile && showPlayer) ...[
+          Material(
+            color: darkThemed,
+            borderRadius: const BorderRadius.horizontal(
+              left: Radius.circular(24),
+              right: Radius.circular(10),
+            ),
+            clipBehavior: Clip.antiAlias,
+            child: InkWell(
+              onTap: () => _enqueueThis(ref, playNext: false),
+              child: const SizedBox(
+                width: 52,
+                height: 48,
+                child: Icon(
+                  Icons.shuffle_rounded,
+                  size: 22,
+                  color: Colors.white,
+                ),
+              ),
+            ),
+          ),
+          const SizedBox(width: 4),
+        ],
+        if (_offersEdit) ...[
+          Material(
+            color: darkThemed,
+            borderRadius: BorderRadius.circular(10),
+            clipBehavior: Clip.antiAlias,
+            child: InkWell(
+              onTap: () => _showEditMetadataSheet(
+                context,
+                ref,
+                Theme.of(context).colorScheme,
+              ),
+              child: const SizedBox(
+                width: 52,
+                height: 48,
+                child: Icon(
+                  Icons.edit_outlined,
+                  size: 21,
+                  color: Colors.white,
+                ),
+              ),
+            ),
+          ),
+          const SizedBox(width: 4),
+        ],
+        Material(
+          color: scheme.primary,
+          borderRadius: BorderRadius.horizontal(
+            left: Radius.circular((hasFile && showPlayer) || _offersEdit ? 10 : 24),
+            right: const Radius.circular(24),
+          ),
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            onTap: hasFile ? () => _openFile(context, rawFilePath) : null,
+            child: Container(
+              height: 48,
+              padding: const EdgeInsets.symmetric(horizontal: 26),
+              alignment: Alignment.center,
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(
+                    Icons.play_arrow_rounded,
+                    size: 22,
+                    color: scheme.onPrimary,
+                  ),
+                  const SizedBox(width: 6),
+                  Text(
+                    l10n.trackMetadataPlay,
+                    style: TextStyle(
+                      fontFamily: 'Google Sans Flex',
+                      fontSize: 15,
+                      fontWeight: FontWeight.w600,
+                      color: scheme.onPrimary,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
         ),
-      ),
+      ],
     );
   }
 
